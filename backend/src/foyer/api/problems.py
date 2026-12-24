@@ -11,6 +11,7 @@ INVALID_CREDENTIALS = "Identifiants invalides"
 _TITLES = {
     404: "Introuvable",
     405: "Méthode non autorisée",
+    408: "Délai d'envoi dépassé",
     413: "Requête trop volumineuse",
     415: "Format non pris en charge",
     500: "Erreur interne",
@@ -19,12 +20,17 @@ _TITLES = {
 
 class ProblemError(Exception):
     def __init__(
-        self, status: int, title: str | None = None, headers: Mapping[str, str] | None = None
+        self,
+        status: int,
+        title: str | None = None,
+        headers: Mapping[str, str] | None = None,
+        fields: list[str] | None = None,
     ) -> None:
         super().__init__(status)
         self.status = status
         self.title = title
         self.headers = headers
+        self.fields = fields
 
 
 def problem(

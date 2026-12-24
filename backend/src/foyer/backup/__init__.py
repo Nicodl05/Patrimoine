@@ -1,1 +1,1 @@
-"""Encrypted database backups (not exposed yet, see docs/adr)."""
+"""Encrypted database backups (see docs/adr/0007)."""

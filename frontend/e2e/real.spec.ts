@@ -547,3 +547,110 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await expect(lines).toHaveCount(3);
   await capture(page, 'wealth');
 });
+
+const PASSPHRASE = 'un phare fictif sur la dune grise';
+
+test('a restored backup brings back exactly the exported data', async ({ page }, testInfo) => {
+  await signIn(page, ALEXIS, '/parametres');
+  // Read from the page: its session cookie is Secure, which page.request drops over http.
+  const data = () =>
+    page.evaluate(() =>
+      Promise.all(
+        ['/api/budget', '/api/investments', '/api/members'].map(async (path) => {
+          const response = await fetch(path);
+          if (!response.ok) throw new Error(`${path} ${response.status}`);
+          return (await response.json()) as unknown;
+        }),
+      ),
+    );
+  const backup = page.getByRole('region', { name: fr.backup.title });
+  // The login screen has a level 1 heading too: wait for the page itself.
+  await expect(backup).toBeVisible();
+  const exported = await data();
+  const passphrase = backup.getByLabel(fr.backup.passphrase);
+  const repeat = backup.getByLabel(fr.backup.repeat);
+  const exportButton = backup.getByRole('button', { name: fr.backup.export });
+  await passphrase.fill('trop courte');
+  await repeat.fill('trop courte');
+  await exportButton.click();
+  await expect(backup.getByRole('alert')).toHaveText(fr.backup.tooShort);
+  await passphrase.fill(PASSPHRASE);
+  await repeat.fill(`${PASSPHRASE}!`);
+  await exportButton.click();
+  await expect(backup.getByRole('alert')).toHaveText(fr.backup.mismatch);
+  await repeat.fill(PASSPHRASE);
+  await exportButton.click();
+  await expect(backup.getByRole('alert')).toHaveText(fr.backup.noPassword);
+  // A wrong account password: refused by the server, the session stays open.
+  const own = backup.getByLabel(fr.backup.exportPassword);
+  await own.fill('pas le bon mot de passe');
+  await exportButton.click();
+  await expect(backup.getByRole('alert')).toHaveText('Mot de passe incorrect');
+  await expect(own).toHaveValue('');
+  await passphrase.fill(PASSPHRASE);
+  await repeat.fill(PASSPHRASE);
+  await own.fill(ALEXIS.password);
+  const downloading = page.waitForEvent('download');
+  await exportButton.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.foyerbak$/);
+  const file = testInfo.outputPath(download.suggestedFilename());
+  await download.saveAs(file);
+  await expect(backup.getByText(fr.backup.exported)).toBeVisible();
+  await expect(passphrase).toHaveValue('');
+  await expect(repeat).toHaveValue('');
+
+  // Change the data: a member's name and a new box.
+  await page.getByLabel(fr.settings.memberName('Camille')).fill('Dominique');
+  await page.getByRole('button', { name: fr.settings.saveMember('Camille') }).click();
+  await expect(page.getByText(fr.settings.saved, { exact: true })).toBeVisible();
+  await menu(page, fr.nav.budget).click();
+  await page.getByRole('button', { name: fr.budget.newBox }).click();
+  await expect(page.getByRole('dialog').getByLabel(fr.box.name)).toBeFocused();
+  await page.keyboard.type('Après sauvegarde');
+  await page.keyboard.press('Enter');
+  await expect(box(page, 'Après sauvegarde')).toBeVisible();
+  expect(await data()).not.toEqual(exported);
+  await menu(page, fr.nav.settings).click();
+
+  const secret = backup.getByLabel(fr.backup.restorePassphrase);
+  const password = backup.getByLabel(fr.backup.password);
+  const ask = backup.getByRole('button', { name: fr.backup.restore });
+  const confirm = backup.getByRole('button', { name: fr.backup.confirm });
+  await backup.getByLabel(fr.backup.file).setInputFiles({
+    name: 'trop-gros.foyerbak',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(23 * 1024 * 1024 + 1),
+  });
+  await secret.fill(PASSPHRASE);
+  await password.fill(ALEXIS.password);
+  await ask.click();
+  await expect(backup.getByRole('alert')).toHaveText(fr.backup.tooBig);
+  await expect(confirm).toHaveCount(0);
+  await backup.getByLabel(fr.backup.file).setInputFiles(file);
+  await secret.fill('une phrase qui ne correspond pas');
+  await password.fill(ALEXIS.password);
+  await ask.click();
+  await confirm.click();
+  await expect(backup.getByRole('alert')).toBeVisible();
+  await expect(secret).toHaveValue('');
+  await expect(password).toHaveValue('');
+  await expect(ask).toBeFocused();
+
+  await secret.fill(PASSPHRASE);
+  await password.fill(ALEXIS.password);
+  await ask.click();
+  await expect(backup).toContainText(fr.backup.confirmBody(download.suggestedFilename()));
+  await capture(page, 'restore-confirm');
+  await confirm.click();
+  await expect(page.getByText(fr.login.restored)).toBeVisible();
+
+  await page.getByLabel(fr.login.name).fill(ALEXIS.name);
+  await page.getByLabel(fr.login.password).fill(ALEXIS.password);
+  await page.getByRole('button', { name: fr.login.submit }).click();
+  await expect(page.getByLabel(fr.settings.memberName('Camille'))).toBeVisible();
+  expect(await data()).toEqual(exported);
+  await menu(page, fr.nav.budget).click();
+  await expect(box(page, 'Animaux')).toBeVisible();
+  await expect(box(page, 'Après sauvegarde')).toHaveCount(0);
+});

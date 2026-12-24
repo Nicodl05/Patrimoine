@@ -1,9 +1,9 @@
 <script lang="ts">
+  import Backup from '../components/settings/Backup.svelte';
   import BudgetImport from '../components/settings/BudgetImport.svelte';
   import Members from '../components/settings/Members.svelte';
   import Password from '../components/settings/Password.svelte';
   import PageHeader from '../components/PageHeader.svelte';
-  import SoonCard from '../components/SoonCard.svelte';
   import { fr } from '../lib/i18n/fr';
   import { logout, session } from '../lib/session.svelte';
   import { preferences, setTheme, THEMES } from '../lib/preferences.svelte';
@@ -39,13 +39,11 @@
     <p class="mt-3 text-sm text-muted">{fr.settings.autoHint}</p>
   </section>
   {#if !session.demo}<BudgetImport />{/if}
+  <Backup />
   <section class="card flex flex-wrap items-center justify-between gap-3">
     <p>{fr.settings.signedInAs} <strong>{session.member?.name}</strong></p>
     <button type="button" class="btn-secondary" onclick={() => void logout()}>
       {fr.settings.logout}
     </button>
   </section>
-  <SoonCard icon="settings" title={fr.settings.laterTitle}>
-    <p class="mt-2 text-muted">{fr.settings.laterBody}</p>
-  </SoonCard>
 </div>

@@ -34,7 +34,7 @@ def connect(path: Path) -> Iterator[sqlite3.Connection]:
         yield connection
 
 
-def create_private_file(path: Path, data: bytes = b"") -> None:
+def create_private_file(path: Path, data: bytes | memoryview = b"") -> None:
     """Create a new file readable by its owner only, and flush it to disk."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as handle:
@@ -119,7 +119,9 @@ def check(path: Path, workdir: Path) -> str:
     with connect(path) as connection:
         found = revision(connection)
         if found not in known_revisions():
-            raise BackupError("unknown schema revision: the backup is from a newer version")
+            raise BackupError(
+                "unknown schema revision: the backup is from a newer version", "newer"
+            )
         if schema(connection) != expected_schema(found, workdir):
             raise BackupError("the database schema is not the expected one")
         if connection.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:

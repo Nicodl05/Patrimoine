@@ -12,7 +12,8 @@ from foyer.services import errors
 def register(app: FastAPI) -> None:
     @app.exception_handler(ProblemError)
     def _problem(request: Request, exc: ProblemError) -> Response:
-        return problem(exc.status, exc.title, exc.headers)
+        extra = {"fields": exc.fields} if exc.fields else {}
+        return problem(exc.status, exc.title, exc.headers, **extra)
 
     @app.exception_handler(HTTPException)
     def _http(request: Request, exc: HTTPException) -> Response:

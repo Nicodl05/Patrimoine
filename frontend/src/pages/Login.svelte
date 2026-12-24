@@ -39,6 +39,9 @@
   {:else}
     <form class="card mt-6 grid gap-4" onsubmit={submit}>
       <h1 class="card-title">{fr.login.title}</h1>
+      {#if session.restored}
+        <p class="text-sm font-semibold text-ok" role="status">{fr.login.restored}</p>
+      {/if}
       {#if store.status === 'failed'}<p class="text-sm text-muted">{fr.login.expired}</p>{/if}
       <label class="grid gap-1 text-sm text-muted">
         {fr.login.name}

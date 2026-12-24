@@ -37,6 +37,18 @@ class PasswordChange(_Request):
     new_password: str = Field(max_length=1024, repr=False)
 
 
+class BackupExportRequest(_Request):
+    password: str = Field(min_length=1, max_length=1024, repr=False)
+    passphrase: str = Field(max_length=1024, repr=False)
+
+
+class BackupRestoreRequest(_Request):
+    password: str = Field(min_length=1, max_length=1024, repr=False)
+    passphrase: str = Field(min_length=1, max_length=1024, repr=False)
+    # Bounded by the size limit of the route, which answers 413.
+    content_base64: str = Field(min_length=1, repr=False)
+
+
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
 

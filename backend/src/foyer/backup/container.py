@@ -6,6 +6,7 @@ The whole header is the associated data, so any change to it fails authenticatio
 
 import secrets
 import struct
+import threading
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -17,22 +18,26 @@ MAGIC = b"FOYERBK\x00"
 VERSION = 1
 KDF_SCRYPT = 1
 LOG2_N = 17
-# Cost accepted when reading: never weaker than what is written, and bounded because
-# memory use is 128 * r * N (1 GiB at 20).
+# Cost accepted when reading: exactly what is written. Memory use is 128 * r * N, and a
+# restore must fit in the container limit (512 MB).
 MIN_LOG2_N = 17
-MAX_LOG2_N = 20
+MAX_LOG2_N = 17
 R = 8
 P = 1
 SALT_BYTES = 16
 NONCE_BYTES = 12
 TAG_BYTES = 16
 
+# Each derivation costs at least 128 MiB: one at a time.
+_SLOTS = threading.BoundedSemaphore(1)
+
 _HEADER = struct.Struct(f">8sBBBBB{SALT_BYTES}s{NONCE_BYTES}s")
 HEADER_BYTES = _HEADER.size
 
 
 def _derive(passphrase: str, salt: bytes, log2_n: int) -> bytes:
-    return Scrypt(salt=salt, length=32, n=1 << log2_n, r=R, p=P).derive(passphrase.encode())
+    with _SLOTS:
+        return Scrypt(salt=salt, length=32, n=1 << log2_n, r=R, p=P).derive(passphrase.encode())
 
 
 def encrypt(plaintext: bytes, passphrase: str) -> bytes:
@@ -51,7 +56,7 @@ def decrypt(blob: bytes, passphrase: str) -> bytes:
         BackupError: not a backup, unsupported parameters, wrong passphrase or damage.
     """
     if len(blob) < HEADER_BYTES + TAG_BYTES or not blob.startswith(MAGIC):
-        raise BackupError("not a Foyer backup, or truncated")
+        raise BackupError("not a Foyer backup, or truncated", "format")
     header = blob[:HEADER_BYTES]
     _, version, kdf, log2_n, r, p, salt, nonce = _HEADER.unpack(header)
     if version != VERSION or kdf != KDF_SCRYPT:
@@ -59,6 +64,7 @@ def decrypt(blob: bytes, passphrase: str) -> bytes:
     if not (MIN_LOG2_N <= log2_n <= MAX_LOG2_N and r == R and p == P):
         raise BackupError("unacceptable key derivation parameters")
     try:
-        return AESGCM(_derive(passphrase, salt, log2_n)).decrypt(nonce, blob[HEADER_BYTES:], header)
+        sealed = memoryview(blob)[HEADER_BYTES:]  # no copy of the whole backup
+        return AESGCM(_derive(passphrase, salt, log2_n)).decrypt(nonce, sealed, header)
     except InvalidTag:
-        raise BackupError("wrong passphrase, or the backup is damaged") from None
+        raise BackupError("wrong passphrase, or the backup is damaged", "passphrase") from None

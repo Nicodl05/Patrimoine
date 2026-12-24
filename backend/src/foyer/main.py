@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from foyer.api import (
     auth,
+    backup,
     broker_import,
     budget,
     budget_import,
@@ -17,9 +18,12 @@ from foyer.api import (
     members,
     setup,
 )
+from foyer.api.gate import GateMiddleware, RestoreGate
 from foyer.api.middleware import SecurityMiddleware
 from foyer.api.spa import spa_app
+from foyer.api.upload import RestoreUploadMiddleware, UploadGuard
 from foyer.auth import passwords
+from foyer.backup import service as backup_service
 from foyer.clock import Clock, utc_now
 from foyer.config import Settings
 from foyer.db import engine, migrate
@@ -60,8 +64,9 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
         passwords.warm_up()
-        # Held while serving: restore refuses to replace a database in use.
-        with data_lock(settings.data_dir):
+        # Held while serving: the host restore refuses to replace a database in use.
+        with data_lock(settings.data_dir) as lock:
+            backup_service.cleanup_leftovers(settings.database_path, lock)
             db_engine = engine.make_engine(settings.database_path)
             try:
                 migrate.upgrade(db_engine)
@@ -74,6 +79,8 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
                 else:
                     auth_service.refuse_demo_passwords(context)
                 app.state.context = context
+                app.state.engine = db_engine
+                app.state.data_lock = lock
                 yield
             finally:
                 db_engine.dispose()
@@ -87,6 +94,8 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
         redirect_slashes=False,
         lifespan=lifespan,
     )
+    app.state.gate = RestoreGate()
+    app.state.upload_guard = UploadGuard()
     errors.register(app)
     app.include_router(health.router)
     app.include_router(auth.router)
@@ -98,7 +107,12 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
     app.include_router(investments.router)
     app.include_router(investments.lines_router)
     app.include_router(investments.loans_router)
+    app.include_router(backup.router)
     app.router.default = spa_app(settings.static_dir)
+    # Added first, hence innermost: the upload check reads the database, behind the gate.
+    app.add_middleware(RestoreUploadMiddleware, guard=app.state.upload_guard)
+    # Inside the security checks: rejected requests never wait at the gate.
+    app.add_middleware(GateMiddleware, gate=app.state.gate)
     app.add_middleware(SecurityMiddleware)
     return app
 

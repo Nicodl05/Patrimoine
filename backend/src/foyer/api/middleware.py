@@ -32,6 +32,10 @@ MAX_BODY_BYTES = 16 * 1024
 IMPORT_PATH = "/api/budget/import"
 BROKER_IMPORT_PATH = "/api/investments/import"
 IMPORT_MAX_BODY_BYTES = 512 * 1024
+# A restore carries a whole encrypted database, in base64.
+BACKUP_PATH = "/api/backup"
+RESTORE_PATH = f"{BACKUP_PATH}/restore"
+RESTORE_MAX_BODY_BYTES = 32 * 1024 * 1024
 
 
 def is_api_path(path: str) -> bool:
@@ -123,6 +127,8 @@ class SecurityMiddleware:
         length = headers.get("content-length", "0")
         is_import = scope["path"].startswith((f"{IMPORT_PATH}/", f"{BROKER_IMPORT_PATH}/"))
         limit = IMPORT_MAX_BODY_BYTES if is_import else MAX_BODY_BYTES
+        if scope["path"] == RESTORE_PATH:
+            limit = RESTORE_MAX_BODY_BYTES
         if not length.isdigit() or int(length) > limit:
             return problem(413)
         media_type = headers.get("content-type", "").split(";")[0].strip().lower()

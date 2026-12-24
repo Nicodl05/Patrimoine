@@ -34,6 +34,10 @@ def export(world: World, tmp_path: Path) -> Path:
     return target
 
 
+def kept_copies(world: World) -> list[Path]:
+    return sorted(world.settings.data_dir.glob(f"foyer.db{service.PRE_RESTORE_SUFFIX}*"))
+
+
 def assert_no_leftovers(world: World) -> None:
     assert not list(world.settings.data_dir.glob(f"{service.WORK_PREFIX}*"))
 
@@ -45,7 +49,7 @@ def assert_rejected(world: World, backup: Path, match: str, secret: str = PASSPH
         with pytest.raises(BackupError, match=match):
             action(world.settings, backup, secret)
     assert world.settings.database_path.read_bytes() == before
-    assert not world.settings.database_path.with_name("foyer.db.pre-restore").exists()
+    assert not kept_copies(world)
     assert_no_leftovers(world)
 
 
@@ -63,7 +67,7 @@ def test_round_trip(world: World, tmp_path: Path) -> None:
 
     assert members_of(world) == [("Alex",), ("Sam",)]
     live = world.settings.database_path
-    kept = live.with_name("foyer.db.pre-restore")
+    [kept] = kept_copies(world)
     assert run_sql(kept, "SELECT count(*) FROM members") == [(1,)]
     assert kept.stat().st_mode & 0o077 == 0
     assert live.stat().st_mode & 0o077 == 0
@@ -82,7 +86,8 @@ def test_damaged_live_database_is_kept_raw(world: World, tmp_path: Path) -> None
     live = world.settings.database_path
     live.write_bytes(b"damaged" * 1000)
     service.restore_backup(world.settings, backup, PASSPHRASE)
-    assert live.with_name("foyer.db.pre-restore").read_bytes() == b"damaged" * 1000
+    [kept] = kept_copies(world)
+    assert kept.read_bytes() == b"damaged" * 1000
     assert members_of(world) == [("Alex",), ("Sam",)]
 
 
@@ -107,7 +112,7 @@ def test_truncation_is_rejected(world: World, tmp_path: Path, size: int) -> None
     assert_rejected(world, backup, "truncated|damaged")
 
 
-@pytest.mark.parametrize("log2_n", [1, 14, 16, 21, 255])
+@pytest.mark.parametrize("log2_n", [1, 14, 16, 18, 20, 255])
 def test_key_derivation_cost_is_bounded(world: World, tmp_path: Path, log2_n: int) -> None:
     backup = export(world, tmp_path)
     data = bytearray(backup.read_bytes())

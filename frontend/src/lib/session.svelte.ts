@@ -7,6 +7,8 @@ interface Session {
   csrf: string;
   demo: boolean;
   setupRequired: boolean;
+  /** A backup was just restored: the login screen says so. */
+  restored: boolean;
 }
 
 export const session = $state<Session>({
@@ -15,12 +17,14 @@ export const session = $state<Session>({
   csrf: '',
   demo: false,
   setupRequired: false,
+  restored: false,
 });
 
 function signedIn(me: Me): void {
   session.member = me.member;
   session.csrf = me.csrf_token;
   session.status = 'ready';
+  session.restored = false;
 }
 
 export function signedOut(): void {

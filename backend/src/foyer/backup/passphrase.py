@@ -15,9 +15,9 @@ MAX_BYTES = 4096
 def check_policy(passphrase: str) -> None:
     """Reject weak passphrases for new backups. Messages never contain the value."""
     if len(passphrase) < MIN_LENGTH:
-        raise BackupError(f"passphrase must be at least {MIN_LENGTH} characters")
+        raise BackupError(f"passphrase must be at least {MIN_LENGTH} characters", "weak")
     if len(set(passphrase)) == 1 or passphrase.casefold() in common_passwords():
-        raise BackupError("passphrase is too common")
+        raise BackupError("passphrase is too common", "common")
 
 
 def _from_file(path: Path) -> str:

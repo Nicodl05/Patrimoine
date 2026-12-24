@@ -94,3 +94,10 @@ test('the eye masks amounts and is remembered', async ({ page }) => {
   await expect(masked).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/\d\s€/);
 });
+
+test('demo mode explains why there is no backup', async ({ page }) => {
+  await page.goto('/parametres');
+  const backup = page.getByRole('region', { name: fr.backup.title });
+  await expect(backup).toContainText(fr.backup.demo);
+  await expect(backup.getByRole('button')).toHaveCount(0);
+});

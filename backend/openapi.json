@@ -73,6 +73,57 @@
         "title": "AssetClassAmountsOut",
         "type": "object"
       },
+      "BackupExportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "passphrase": {
+            "maxLength": 1024,
+            "title": "Passphrase",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "passphrase"
+        ],
+        "title": "BackupExportRequest",
+        "type": "object"
+      },
+      "BackupRestoreRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content_base64": {
+            "minLength": 1,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "passphrase": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Passphrase",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "passphrase",
+          "content_base64"
+        ],
+        "title": "BackupRestoreRequest",
+        "type": "object"
+      },
       "BoxCreate": {
         "additionalProperties": false,
         "properties": {
@@ -3567,6 +3618,96 @@
         "summary": "Revoke Session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/backup/export": {
+      "post": {
+        "operationId": "export_backup_api_backup_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Mot de passe, jeton CSRF ou origine refus\u00e9s, ou mode d\u00e9monstration"
+          },
+          "413": {
+            "description": "Sauvegarde ou requ\u00eate trop volumineuse"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Trop de tentatives, ou une autre op\u00e9ration est en cours"
+          }
+        },
+        "summary": "Export Backup",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/restore": {
+      "post": {
+        "description": "Replace all data with the backup. Every session, this one included, is closed.",
+        "operationId": "restore_backup_api_backup_restore_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Mot de passe, jeton CSRF ou origine refus\u00e9s, ou mode d\u00e9monstration"
+          },
+          "413": {
+            "description": "Sauvegarde ou requ\u00eate trop volumineuse"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Trop de tentatives, ou une autre op\u00e9ration est en cours"
+          }
+        },
+        "summary": "Restore Backup",
+        "tags": [
+          "backup"
         ]
       }
     },

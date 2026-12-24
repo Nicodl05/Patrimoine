@@ -6,14 +6,51 @@ export class ApiError extends Error {
   /** Request location of the faulty value, such as "body.members.0.password". */
   readonly field: string;
 
-  constructor(status: number, title: string, field = '') {
+  /** Seconds to wait, from Retry-After on a throttled call; 0 when not given. */
+  readonly retryAfter: number;
+
+  constructor(status: number, title: string, field = '', retryAfter = 0) {
     super(title);
     this.status = status;
     this.field = field;
+    this.retryAfter = retryAfter;
   }
 }
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+async function send(
+  method: Method,
+  path: string,
+  body?: unknown,
+  csrf?: string,
+): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  try {
+    return await fetch(path, {
+      method,
+      headers,
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, '');
+  }
+}
+
+/** The error a refused call carries. A proxy may answer without a JSON body. */
+async function refusal(response: Response): Promise<ApiError> {
+  const payload: unknown = await response.json().catch(() => null);
+  const { title, fields } = (payload ?? {}) as { title?: unknown; fields?: unknown };
+  const first: unknown = Array.isArray(fields) ? fields[0] : undefined;
+  return new ApiError(
+    response.status,
+    typeof title === 'string' ? title : '',
+    typeof first === 'string' ? first : '',
+    Number(response.headers.get('Retry-After')) || 0,
+  );
+}
 
 export async function request<T>(
   method: Method,
@@ -21,30 +58,29 @@ export async function request<T>(
   body?: unknown,
   csrf?: string,
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (csrf) headers['X-CSRF-Token'] = csrf;
-
-  let response: Response;
-  let payload: unknown;
+  const response = await send(method, path, body, csrf);
+  if (!response.ok) throw await refusal(response);
+  if (response.status === 204) return undefined as T;
   try {
-    response = await fetch(path, {
-      method,
-      headers,
-      body: body === undefined ? null : JSON.stringify(body),
-    });
-    payload = response.status === 204 ? undefined : await response.json();
+    return (await response.json()) as T;
   } catch {
     throw new ApiError(0, '');
   }
-  if (!response.ok) {
-    const { title, fields } = (payload ?? {}) as { title?: unknown; fields?: unknown };
-    const first: unknown = Array.isArray(fields) ? fields[0] : undefined;
-    throw new ApiError(
-      response.status,
-      typeof title === 'string' ? title : '',
-      typeof first === 'string' ? first : '',
-    );
+}
+
+/** A POST answered by a file, named by Content-Disposition. */
+export async function download(
+  path: string,
+  body: unknown,
+  csrf: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await send('POST', path, body, csrf);
+  if (!response.ok) throw await refusal(response);
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? '';
+  try {
+    return { blob: await response.blob(), filename };
+  } catch {
+    throw new ApiError(0, '');
   }
-  return payload as T;
 }
