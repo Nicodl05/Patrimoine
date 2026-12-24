@@ -25,13 +25,21 @@ from foyer.db.models import (
     Member,
 )
 from foyer.domain import amortization, net_worth
+from foyer.domain import budget as budget_rules
 from foyer.domain import holdings as line_rules
 from foyer.domain import investments as rules
 from foyer.domain import loans as loan_rules
 from foyer.domain.budget import Frequency, monthly_cents, share_bp
 from foyer.domain.member_view import HALF_BP, Part, Share, first_part, first_parts
-from foyer.importers.budget_csv import MAX_CENTS, ODD_SPACES
-from foyer.services.budget import UNDO_RETENTION, MemberView, check_text, check_undoable
+from foyer.importers.budget_csv import MAX_CENTS, ODD_SPACES, fold
+from foyer.services.budget import (
+    UNDO_RETENTION,
+    MemberView,
+    SpendingLine,
+    check_text,
+    check_undoable,
+    spending_lines,
+)
 from foyer.services.context import AppContext
 from foyer.services.errors import ConflictError, InvalidInputError, NotFoundError
 
@@ -112,6 +120,23 @@ class InvestmentView(InvestmentData):
 
 
 @dataclass(frozen=True)
+class Repayment:
+    """The budget line that repays a loan."""
+
+    line_id: int
+    label: str
+    monthly_cents: int  # of the line; in a member's view, what they bear of it
+    automatic: bool  # found, not chosen
+
+
+@dataclass(frozen=True)
+class RepaymentOption:
+    line_id: int
+    label: str
+    box_name: str
+
+
+@dataclass(frozen=True)
 class LoanView:
     id: int
     name: str
@@ -131,6 +156,8 @@ class LoanView:
     borrower_insurance_cents: int | None
     balance_mode: loan_rules.BalanceMode
     computed: amortization.Computed | None  # None while the inputs are incomplete
+    repayment_line_id: int | None  # the choice; kept while its line is deleted
+    repayment: Repayment | None
 
 
 @dataclass(frozen=True)
@@ -218,6 +245,7 @@ class Portfolio:
     by_asset_class: list[AssetClassAmounts]
     evolution: list[rules.MonthTotal]
     loans: list[LoanView]
+    repayment_line_options: list[RepaymentOption]
     wealth: WealthView
 
 
@@ -446,20 +474,57 @@ def loan_terms(row: Loan) -> amortization.Terms | None:
     return amortization.Terms(row.principal_cents, row.rate_bp, row.start_date, row.duration_months)
 
 
-def _loans(db: Session, ids: list[int], default_bp: int, day: date) -> list[LoanView]:
+def _repaying(
+    chosen: int | None, lines: list[SpendingLine]
+) -> tuple[budget_rules.Line, bool] | None:
+    """The chosen line while it lives, else the only repayment line; True if found."""
+    for line in lines:
+        if line.rule.id == chosen:
+            return line.rule, False
+    found = [
+        line.rule
+        for line in lines
+        if line.rule.kind == "housing" and loan_rules.is_repayment_label(fold(line.rule.name))
+    ]
+    return (found[0], True) if len(found) == 1 else None
+
+
+def _loans(
+    db: Session,
+    ids: list[int],
+    default_bp: int,
+    day: date,
+    *,
+    incomes: budget_rules.Pair,
+    lines: list[SpendingLine],
+    index: int | None,
+) -> list[LoanView]:
     histories: dict[int, list[tuple[date, int]]] = {}
     for item in db.scalars(select(LoanSnapshot).order_by(LoanSnapshot.on_date)):
         histories.setdefault(item.loan_id, []).append((item.on_date, item.remaining_cents))
     query = select(Loan).where(Loan.deleted_at.is_(None)).order_by(Loan.id)
 
-    def effective(row: Loan) -> int:
+    def effective(row: Loan, line: budget_rules.Line | None) -> int:
+        """Owner, else typed shares, else those of the repayment line, else the default."""
         if row.owner_id is not None:
             return rules.FULL_BP if row.owner_id == ids[0] else 0
-        return default_bp if row.ownership_first_bp is None else row.ownership_first_bp
+        if row.ownership_first_bp is not None:
+            return row.ownership_first_bp
+        bp = None if line is None else budget_rules.first_member_bp(line, incomes)
+        return default_bp if bp is None else bp
+
+    def repayment(line: budget_rules.Line, automatic: bool) -> Repayment:
+        monthly = (
+            monthly_cents(line.amount_cents, line.frequency)
+            if index is None
+            else budget_rules.line_shares(line, incomes)[index]
+        )
+        return Repayment(line.id, line.name, monthly, automatic)
 
     def view(row: Loan) -> LoanView:
         terms = loan_terms(row)
         computed = None if terms is None else amortization.compute(terms, day)
+        found = _repaying(row.repayment_line_id, lines)
         history = histories.get(row.id, [])
         remaining = row.remaining_cents
         payment = row.monthly_payment_cents
@@ -479,7 +544,7 @@ def _loans(db: Session, ids: list[int], default_bp: int, day: date) -> list[Loan
             note=row.note,
             history=tuple(SnapshotView(*point) for point in history),
             ownership=stored_shares(ids, row.ownership_first_bp),
-            effective_ownership=shares(ids, effective(row)),
+            effective_ownership=shares(ids, effective(row, None if found is None else found[0])),
             lender=row.lender,
             principal_cents=row.principal_cents,
             rate_bp=row.rate_bp,
@@ -489,6 +554,8 @@ def _loans(db: Session, ids: list[int], default_bp: int, day: date) -> list[Loan
             borrower_insurance_cents=row.borrower_insurance_cents,
             balance_mode=cast("loan_rules.BalanceMode", row.balance_mode),
             computed=computed,
+            repayment_line_id=row.repayment_line_id,
+            repayment=None if found is None else repayment(*found),
         )
 
     return [view(row) for row in db.scalars(query)]
@@ -735,7 +802,10 @@ def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Port
     for item in db.scalars(select(InvestmentSnapshot).order_by(InvestmentSnapshot.on_date)):
         if item.investment_id in histories:
             histories[item.investment_id].append((item.on_date, item.value_cents))
-    loans = _loans(db, ids, _default_loan_bp(properties), day)
+    incomes, lines = spending_lines(db)
+    loans = _loans(
+        db, ids, _default_loan_bp(properties), day, incomes=incomes, lines=lines, index=index
+    )
     cuts: dict[int, _Cut] = {}
     if index is not None:
         cuts = _member_investments(rows, items, histories, bps, index)
@@ -762,6 +832,9 @@ def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Port
         ]
     return Portfolio(
         loans=loans,
+        repayment_line_options=[
+            RepaymentOption(line.rule.id, line.rule.name, line.box_name) for line in lines
+        ],
         wealth=_wealth(
             ids,
             index,

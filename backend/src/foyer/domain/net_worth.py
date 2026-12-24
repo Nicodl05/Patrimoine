@@ -96,7 +96,7 @@ class MemberWorth:
 
 @dataclass(frozen=True)
 class RealEstate:
-    """The properties against the loans, which are all property loans."""
+    """The properties, and what is left of them once every loan is deducted."""
 
     value_cents: int
     debt_cents: int

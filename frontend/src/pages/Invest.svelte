@@ -5,6 +5,8 @@
   import type AddInvestment from '../components/invest/AddInvestment.svelte';
   import type Deposit from '../components/invest/Deposit.svelte';
   import type PropertySheet from '../components/invest/PropertySheet.svelte';
+  import type LoanSheet from '../components/wealth/LoanSheet.svelte';
+  import Placements from '../components/invest/Placements.svelte';
   import BottomSheet from '../components/BottomSheet.svelte';
   import UndoToast from '../components/budget/UndoToast.svelte';
   import Donut from '../components/charts/Donut.svelte';
@@ -14,15 +16,13 @@
   import ClassList from '../components/wealth/ClassList.svelte';
   import LineForm from '../components/wealth/LineForm.svelte';
   import LoanBar from '../components/wealth/LoanBar.svelte';
-  import LoanForm from '../components/wealth/LoanForm.svelte';
   import Treemap from '../components/wealth/Treemap.svelte';
-  import RealEstate from '../components/wealth/RealEstate.svelte';
   import ScopeSelector from '../components/ScopeSelector.svelte';
   import WealthHeader from '../components/wealth/WealthHeader.svelte';
   import { loadPortfolio, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
   import { classTone, ownerTone, zoneTone } from '../lib/invest';
-  import { inScope, isHalved } from '../lib/scope.svelte';
+  import { inScope } from '../lib/scope.svelte';
   import { readPreference, writePreference } from '../lib/storage';
   import type {
     HoldingLine,
@@ -74,8 +74,13 @@
     );
     importInto = id;
   }
-  /** Loan panel: null closed, 'new', otherwise the loan. */
-  let loanOf = $state<number | 'new' | null>(null);
+  /** Loan sheet; a new loan goes through the add panel. */
+  let loanOf = $state<number | null>(null);
+  let loanSheet = $state<Promise<typeof LoanSheet> | null>(null);
+  function openLoan(id: number) {
+    loanSheet ??= import('../components/wealth/LoanSheet.svelte').then((module) => module.default);
+    loanOf = id;
+  }
   const byId = (id: number | null | undefined) =>
     portfolio?.investments.find((item) => item.id === id);
   const lineHolder = $derived(byId(lineOf?.investment));
@@ -176,12 +181,6 @@
 
 <ScopeSelector onchange={() => void loadPortfolio()} />
 
-{#if portfolio}
-  <button type="button" class="btn-primary mb-4 max-sm:w-full" onclick={openAdd}>
-    {fr.invest.add}
-  </button>
-{/if}
-
 {#if !portfolio}
   {#if store.portfolioFailed}
     <div class="card" role="alert">
@@ -234,18 +233,21 @@
     onimport={(investment: Investment) => {
       openImport(investment.id);
     }}
-    onloan={(loan: Loan | null) => (loanOf = loan?.id ?? 'new')}
+    onloan={(loan: Loan) => {
+      openLoan(loan.id);
+    }}
   />
 
-  <RealEstate
-    estate={wealth.real_estate}
-    properties={portfolio.investments.filter((item) => item.type === 'real_estate')}
-    loans={portfolio.loans}
-    onloan={() => (loanOf = 'new')}
-    onedit={(property: Investment) => {
-      openSheet(property.id);
+  <Placements
+    {portfolio}
+    onadd={openAdd}
+    onopen={(investment: Investment) => {
+      if (investment.type === 'real_estate') openSheet(investment.id);
+      else detailsOf = investment.id;
     }}
-    oneditloan={(loan: Loan) => (loanOf = loan.id)}
+    onloan={(loan: Loan) => {
+      openLoan(loan.id);
+    }}
   />
 
   <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,17fr)]">
@@ -323,8 +325,13 @@
     {:then Panel}
       <Panel
         members={portfolio.members}
-        oncreated={(id: number | null, choice: { type: InvestmentType }) => {
+        options={portfolio.repayment_line_options}
+        oncreated={(id: number | null, choice: { type: InvestmentType | 'loan' }) => {
           adding = false;
+          if (choice.type === 'loan') {
+            pick('loan');
+            return;
+          }
           // Show what was added: its class, and the sheet of a property.
           pick(wealthClassOf(choice.type));
           if (id !== null && choice.type === 'real_estate') openSheet(id);
@@ -379,7 +386,6 @@
       {#key sheet.id}
         <Sheet
           investment={sheet}
-          loans={portfolio.loans.filter((loan) => !isHalved(loan.owner_id))}
           members={portfolio.members}
           onother={() => {
             detailsOf = sheetOf;
@@ -422,12 +428,23 @@
 </BottomSheet>
 
 <BottomSheet
-  bind:open={() => loanOf !== null, (open) => !open && (loanOf = null)}
-  title={loanOf === 'new' ? fr.wealth.newLoan : (editedLoan?.name ?? '')}
+  bind:open={() => editedLoan !== null, (open) => !open && (loanOf = null)}
+  title={editedLoan?.name ?? ''}
 >
-  {#if portfolio && (loanOf === 'new' || editedLoan)}
-    {#key loanOf}
-      <LoanForm loan={editedLoan} members={portfolio.members} onclose={() => (loanOf = null)} />
-    {/key}
+  {#if portfolio && editedLoan && loanSheet}
+    {#await loanSheet}
+      <p class="text-muted" role="status">{fr.login.loading}</p>
+    {:then Sheet}
+      {#key editedLoan.id}
+        <Sheet
+          loan={editedLoan}
+          members={portfolio.members}
+          options={portfolio.repayment_line_options}
+          onclose={() => (loanOf = null)}
+        />
+      {/key}
+    {:catch}
+      <p class="text-bad" role="alert">{fr.invest.loadFailed}</p>
+    {/await}
   {/if}
 </BottomSheet>

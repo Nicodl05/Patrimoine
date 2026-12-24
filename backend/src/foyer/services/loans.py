@@ -18,7 +18,7 @@ from foyer.domain import loans as rules
 from foyer.domain.member_view import Share
 from foyer.importers.budget_csv import MAX_CENTS, ODD_SPACES
 from foyer.services import investments
-from foyer.services.budget import check_text, check_undoable
+from foyer.services.budget import check_text, check_undoable, spending_lines
 from foyer.services.context import AppContext
 from foyer.services.errors import InvalidInputError, NotFoundError
 
@@ -41,6 +41,7 @@ class LoanData:
     borrower_insurer: str | None = None
     borrower_insurance_cents: int | None = None  # monthly
     balance_mode: rules.BalanceMode | None = None  # None stands for manual
+    repayment_line_id: int | None = None  # None lets the line be found automatically
 
 
 _TERMS = ("principal_cents", "rate_bp", "start_date", "duration_months")
@@ -121,6 +122,7 @@ def _data(row: Loan, ids: list[int]) -> LoanData:
         borrower_insurer=row.borrower_insurer,
         borrower_insurance_cents=row.borrower_insurance_cents,
         balance_mode=cast("rules.BalanceMode", row.balance_mode),
+        repayment_line_id=row.repayment_line_id,
     )
 
 
@@ -138,12 +140,22 @@ def _apply(row: Loan, data: LoanData, ids: list[int], day: date) -> None:
     row.duration_months = data.duration_months
     row.borrower_insurer = data.borrower_insurer
     row.borrower_insurance_cents = data.borrower_insurance_cents
+    row.repayment_line_id = data.repayment_line_id
     row.name = data.name
     row.remaining_cents = data.remaining_cents
     row.owner_id = data.owner_id
     row.monthly_payment_cents = data.monthly_payment_cents
     row.note = data.note
     row.ownership_first_bp = investments.first_bp_of(ids, data.ownership)
+
+
+def _check_repayment_line(db: Session, line_id: int | None) -> None:
+    if line_id is None:
+        return
+    if all(line.rule.id != line_id for line in spending_lines(db)[1]):
+        raise InvalidInputError(
+            "Choisissez une ligne de dépense existante du budget", "repayment_line_id"
+        )
 
 
 def record(db: Session, loan_id: int, day: date, remaining_cents: int) -> None:
@@ -158,6 +170,7 @@ def record(db: Session, loan_id: int, day: date, remaining_cents: int) -> None:
 
 
 def add_loan(db: Session, data: LoanData, day: date) -> Loan:
+    _check_repayment_line(db, data.repayment_line_id)
     row = Loan()
     _apply(row, _normalise(db, data, day), investments.member_ids(db), day)
     db.add(row)
@@ -211,6 +224,10 @@ def update(
             # What was computed becomes the base that the changes apply to.
             _leave_auto(db, row, day)
         previous = row.remaining_cents
+        chosen = changes.get("repayment_line_id")
+        # A choice sent back unchanged is kept, even if its line was deleted since.
+        if chosen != row.repayment_line_id:
+            _check_repayment_line(db, cast("int | None", chosen))
         ids = investments.member_ids(db)
         cleared = investments.with_cleared_ownership(changes)
         merged = replace(_data(row, ids), **cleared)  # type: ignore[arg-type]

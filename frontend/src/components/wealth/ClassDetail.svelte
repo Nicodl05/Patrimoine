@@ -22,7 +22,7 @@
     ondetails: (investment: Investment) => void;
     online: (investment: Investment, line: HoldingLine | null) => void;
     onimport: (investment: Investment) => void;
-    onloan: (loan: Loan | null) => void;
+    onloan: (loan: Loan) => void;
   } = $props();
 
   const investments = $derived(
@@ -107,17 +107,7 @@
       {/each}
     {/if}
   </ul>
-  {#if loan}
-    <button
-      type="button"
-      class="btn-primary mt-3"
-      onclick={() => {
-        onloan(null);
-      }}
-    >
-      {fr.wealth.addLoan}
-    </button>
-  {:else if session.demo && investments.some((item) => takesImport(item.type))}
+  {#if session.demo && investments.some((item) => takesImport(item.type))}
     <p class="mt-3 text-sm text-muted">{fr.wealth.importDemo}</p>
   {/if}
 </section>

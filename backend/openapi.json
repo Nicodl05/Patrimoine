@@ -2510,6 +2510,19 @@
             ],
             "title": "Remaining Cents"
           },
+          "repayment_line_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Line Id"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -2681,6 +2694,27 @@
             "title": "Remaining Cents",
             "type": "integer"
           },
+          "repayment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repayment_line_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Line Id"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -2712,7 +2746,9 @@
           "borrower_insurer",
           "borrower_insurance_cents",
           "balance_mode",
-          "computed"
+          "computed",
+          "repayment_line_id",
+          "repayment"
         ],
         "title": "LoanOut",
         "type": "object"
@@ -2888,6 +2924,19 @@
               }
             ],
             "title": "Remaining Cents"
+          },
+          "repayment_line_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Line Id"
           },
           "start_date": {
             "anyOf": [
@@ -3421,6 +3470,13 @@
             "title": "Members",
             "type": "array"
           },
+          "repayment_line_options": {
+            "items": {
+              "$ref": "#/components/schemas/RepaymentOptionOut"
+            },
+            "title": "Repayment Line Options",
+            "type": "array"
+          },
           "total_monthly_contribution_cents": {
             "title": "Total Monthly Contribution Cents",
             "type": "integer"
@@ -3445,6 +3501,7 @@
           "by_asset_class",
           "evolution",
           "loans",
+          "repayment_line_options",
           "wealth"
         ],
         "title": "PortfolioOut",
@@ -3654,6 +3711,57 @@
           "purchase_price_cents"
         ],
         "title": "RealEstateOut",
+        "type": "object"
+      },
+      "RepaymentOptionOut": {
+        "properties": {
+          "box_name": {
+            "title": "Box Name",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line_id",
+          "label",
+          "box_name"
+        ],
+        "title": "RepaymentOptionOut",
+        "type": "object"
+      },
+      "RepaymentOut": {
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "integer"
+          },
+          "monthly_cents": {
+            "title": "Monthly Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line_id",
+          "label",
+          "monthly_cents",
+          "automatic"
+        ],
+        "title": "RepaymentOut",
         "type": "object"
       },
       "SessionOut": {

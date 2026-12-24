@@ -5,7 +5,7 @@
   import { add, type Choice } from '../../lib/i18n/add';
   import { fr } from '../../lib/i18n/fr';
   import { scope } from '../../lib/scope.svelte';
-  import type { Member, PercentShare } from '../../lib/types';
+  import type { InvestmentType, Member, PercentShare } from '../../lib/types';
   import { isPassbook, isPersonal } from '../../lib/wealth';
   import SaveStatus from '../budget/SaveStatus.svelte';
   import Quota from './Quota.svelte';
@@ -15,7 +15,11 @@
     members,
     choice,
     onclose,
-  }: { members: Member[]; choice: Choice; onclose: (id: number | null) => void } = $props();
+  }: {
+    members: Member[];
+    choice: Choice & { type: InvestmentType };
+    onclose: (id: number | null) => void;
+  } = $props();
 
   // The form is made anew for each choice.
   const { type, name: prefill } = (() => choice)();

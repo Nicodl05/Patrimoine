@@ -2,15 +2,18 @@
   import { tick } from 'svelte';
   import { add, type Choice } from '../../lib/i18n/add';
   import { typeTone } from '../../lib/invest';
-  import type { Member } from '../../lib/types';
+  import type { Member, RepaymentOption } from '../../lib/types';
+  import LoanSheet from '../wealth/LoanSheet.svelte';
   import NewInvestment from './NewInvestment.svelte';
 
   /** The type first, then a short form for it. */
   let {
     members,
+    options,
     oncreated,
   }: {
     members: Member[];
+    options: RepaymentOption[];
     oncreated: (id: number | null, choice: Choice) => void;
   } = $props();
 
@@ -30,13 +33,24 @@
     {add.back}
   </button>
   <h3 class="card-title">{chosen.label}</h3>
-  <NewInvestment
-    {members}
-    choice={chosen}
-    onclose={(created: number | null) => {
-      if (chosen) oncreated(created, chosen);
-    }}
-  />
+  {#if chosen.type === 'loan'}
+    <LoanSheet
+      loan={null}
+      {members}
+      {options}
+      onclose={(created: number | null) => {
+        if (chosen) oncreated(created, chosen);
+      }}
+    />
+  {:else}
+    <NewInvestment
+      {members}
+      choice={{ ...chosen, type: chosen.type }}
+      onclose={(created: number | null) => {
+        if (chosen) oncreated(created, chosen);
+      }}
+    />
+  {/if}
 {:else}
   <p class="mt-1 text-muted">{add.pick}</p>
   <div class="mt-3 grid gap-4" bind:this={list}>

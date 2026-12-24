@@ -47,7 +47,8 @@ const TYPE_TONES: Record<InvestmentType, string> = {
   other: 'c-muted',
 };
 
-export const typeTone = (type: InvestmentType): string => TYPE_TONES[type];
+export const typeTone = (type: InvestmentType | 'loan'): string =>
+  type === 'loan' ? 'wc-loan' : TYPE_TONES[type];
 
 export const zoneTone: Record<Zone | 'unassigned', string> = {
   france: 'c-indigo',

@@ -58,11 +58,20 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: fr.wealth.editProperty('Appartement') }).click();
       await expect(page.getByRole('dialog').getByLabel(fiche.name)).toBeVisible();
       await shot('property');
+      await page.goto('/invest');
+      await page.getByTestId('placements').scrollIntoViewIfNeeded();
+      await page.getByTestId('placements').screenshot({
+        path: `e2e/screenshots/placements-${theme}-${width}.png`,
+      });
+      await page
+        .getByTestId('placements')
+        .getByRole('button', { name: fr.wealth.editLoan('Crédit appartement') })
+        .click();
+      await expect(page.getByRole('dialog').getByLabel(fiche.loanName)).toBeVisible();
+      await shot('loan');
       await page.getByRole('dialog').getByRole('radio', { name: fiche.modes.auto }).check();
-      await page.getByRole('dialog').getByLabel(fiche.lender).scrollIntoViewIfNeeded();
-      await shot('property-loan');
-      await page.getByRole('dialog').getByLabel(fiche.borrowerAmount).scrollIntoViewIfNeeded();
-      await shot('property-insurance');
+      await page.getByRole('dialog').getByTestId('loan-repayment').scrollIntoViewIfNeeded();
+      await shot('loan-repayment');
       await page.goto('/budget');
       await expect(page.getByTestId('donut-total')).toBeVisible();
       await page.screenshot({

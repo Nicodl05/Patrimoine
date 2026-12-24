@@ -154,6 +154,24 @@ def line_shares(line: Line, incomes: Pair) -> Pair:
     return split(total, line.split_mode, incomes, line.fixed, line.percent)
 
 
+def first_member_bp(line: Line, incomes: Pair) -> int | None:
+    """Share of the first member in a line, in basis points; None when it says nothing.
+
+    A common line at 0 only says something with percentages.
+    """
+    if line.owner is not None:
+        return FULL_BP if line.owner == 0 else 0
+    if line.split_mode == "percent":
+        return None if line.percent is None else line.percent[0]
+    if not line.amount_cents:
+        return None
+    if line.split_mode == "fixed":
+        return None if line.fixed is None else share_bp(line.fixed[0], sum(line.fixed))
+    if line.split_mode == "income" and sum(incomes) > 0:
+        return share_bp(incomes[0], sum(incomes))
+    return FULL_BP // 2
+
+
 def sum_shares(lines: Iterable[Line], incomes: Pair) -> Pair:
     """Monthly amount borne by each member for these lines; adds up to their monthly total.
 

@@ -235,6 +235,8 @@ class Loan(Base):
     balance_mode: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")
     # Day the loan became automatic: the snapshots before it are its past history.
     auto_since: Mapped[date | None] = mapped_column(Date)
+    # Budget line that repays it, as chosen; None lets it be found automatically.
+    repayment_line_id: Mapped[int | None]
 
 
 class LoanSnapshot(Base):

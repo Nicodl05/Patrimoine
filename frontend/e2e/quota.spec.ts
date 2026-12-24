@@ -5,7 +5,7 @@ import { fr } from '../src/lib/i18n/fr';
 // Demo household: the apartment ends as it started, at 37 / 63.
 test('the quota of the apartment is set and seen by each member', async ({ page }) => {
   await page.goto('/invest');
-  const estate = page.getByTestId('real-estate');
+  const estate = page.getByTestId('placements');
   const dialog = page.getByRole('dialog');
   const open = () =>
     estate.getByRole('button', { name: fr.wealth.editProperty('Appartement') }).click();
@@ -42,25 +42,31 @@ test('the quota of the apartment is set and seen by each member', async ({ page 
   );
 
   const scope = page.getByTestId('scope');
+  const listed = page
+    .getByTestId('placements')
+    .getByRole('button', { name: fr.wealth.editProperty('Appartement') });
   await scope.getByRole('radio', { name: 'Nico' }).check();
-  await expect(estate).toContainText(fr.wealth.ownedBy('Nico'));
-  await expect(estate.getByTestId('estate-percent')).toHaveText(/^\(37\s%\)$/);
-  await expect(page.getByTestId('estate-value')).toHaveText(/^\s*98\s050\s€\s*$/);
+  await expect(listed).toContainText(/98\s050\s€/);
+  await expect(listed).toBeDisabled();
   await scope.getByRole('radio', { name: 'Maëlys' }).check();
-  await expect(estate).toContainText(fr.wealth.ownedBy('Maëlys'));
-  await expect(estate.getByTestId('estate-percent')).toHaveText(/^\(63\s%\)$/);
-  await expect(page.getByTestId('estate-value')).toHaveText(/^\s*166\s950\s€\s*$/);
+  await expect(listed).toContainText(/166\s950\s€/);
   await scope.getByRole('radio', { name: fr.scope.household }).check();
-  await expect(estate).toContainText(fr.wealth.equity);
+  await expect(listed).toBeEnabled();
 });
 
-test('the loan is in the apartment sheet', async ({ page }) => {
+test('the loan has its own sheet, outside the property one', async ({ page }) => {
   await page.goto('/invest');
-  await page
-    .getByTestId('real-estate')
-    .getByRole('button', { name: fr.wealth.editProperty('Appartement') })
-    .click();
+  const placements = page.getByTestId('placements');
   const dialog = page.getByRole('dialog');
+  await placements.getByRole('button', { name: fr.wealth.editProperty('Appartement') }).click();
+  await expect(dialog.getByLabel(fiche.name)).toHaveValue('Appartement');
+  await expect(dialog.getByLabel(fiche.loanName)).toHaveCount(0);
+  await expect(dialog.getByLabel(fiche.borrowerAmount)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await placements.getByRole('button', { name: fr.wealth.editLoan('Crédit appartement') }).click();
   await expect(dialog.getByLabel(fiche.loanName)).toHaveValue('Crédit appartement');
-  await expect(dialog.getByLabel(fr.line.percentShare('Nico')).last()).toHaveValue('37');
+  await expect(dialog.getByLabel(fr.line.percentShare('Nico'))).toHaveValue('60');
+  await expect(dialog.getByLabel(fiche.repaymentLine)).toBeVisible();
+  await expect(dialog.getByTestId('loan-repayment')).toContainText(/Nico\s60\s%/);
 });

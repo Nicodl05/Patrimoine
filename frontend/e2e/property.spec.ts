@@ -7,8 +7,8 @@ test('the loan is computed automatically and kept', async ({ page }) => {
   await page.goto('/invest');
   const open = () =>
     page
-      .getByTestId('real-estate')
-      .getByRole('button', { name: fr.wealth.editProperty('Appartement') })
+      .getByTestId('placements')
+      .getByRole('button', { name: fr.wealth.editLoan('Crédit appartement') })
       .click();
   const dialog = page.getByRole('dialog');
   const save = dialog.getByRole('button', { name: fiche.save });

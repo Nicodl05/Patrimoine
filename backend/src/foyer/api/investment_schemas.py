@@ -122,6 +122,8 @@ class LoanCreate(_Request):
     borrower_insurer: Label | None = None
     borrower_insurance_cents: Cents | None = None
     balance_mode: BalanceMode | None = None
+    # None: the only loan repayment line of the budget, if there is one.
+    repayment_line_id: Id | None = None
 
 
 class LoanUpdate(_Patch):
@@ -139,6 +141,7 @@ class LoanUpdate(_Patch):
             "borrower_insurer",
             "borrower_insurance_cents",
             "balance_mode",
+            "repayment_line_id",
         }
     )
 
@@ -156,6 +159,7 @@ class LoanUpdate(_Patch):
     borrower_insurer: Label | None = None
     borrower_insurance_cents: Cents | None = None
     balance_mode: BalanceMode | None = None
+    repayment_line_id: Id | None = None
 
 
 class BrokerPreviewRequest(_Request):
@@ -240,6 +244,19 @@ class LoanComputedOut(_Out):
     end_date: dt.date
 
 
+class RepaymentOut(_Out):
+    line_id: int
+    label: str
+    monthly_cents: int
+    automatic: bool
+
+
+class RepaymentOptionOut(_Out):
+    line_id: int
+    label: str
+    box_name: str
+
+
 class LoanOut(_Out):
     id: int
     name: str
@@ -259,6 +276,8 @@ class LoanOut(_Out):
     borrower_insurance_cents: int | None
     balance_mode: BalanceMode
     computed: LoanComputedOut | None
+    repayment_line_id: int | None
+    repayment: RepaymentOut | None
 
 
 class WealthHoldingOut(_Out):
@@ -359,6 +378,7 @@ class PortfolioOut(_Out):
     by_asset_class: list[AssetClassAmountsOut]
     evolution: list[MonthTotalOut]
     loans: list[LoanOut]
+    repayment_line_options: list[RepaymentOptionOut]
     wealth: WealthOut
 
 

@@ -145,6 +145,7 @@ def test_demo_shares(world: World) -> None:
         data = portfolio(tab)
         flat = next(x for x in data["investments"] if x["name"] == "Appartement")
         assert [x["share_bp"] for x in flat["ownership"]] == [3_700, 6_300]
-        assert loan_of(data)["ownership"] is None  # follows the apartment
-        assert [x["share_bp"] for x in loan_of(data)["effective_ownership"]] == [3_700, 6_300]
+        assert loan_of(data)["ownership"] is None  # follows its repayment line
+        assert loan_of(data)["repayment"]["automatic"] is True
+        assert [x["share_bp"] for x in loan_of(data)["effective_ownership"]] == [6_000, 4_000]
         assert_members_add_up(tab)

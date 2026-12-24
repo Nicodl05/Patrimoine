@@ -239,7 +239,16 @@ export interface HoldingLine {
   gain_bp: number | null;
 }
 
+export interface RepaymentOption {
+  line_id: number;
+  label: string;
+  box_name: string;
+}
+
 export interface Loan {
+  /** The chosen budget line; null: found automatically. */
+  repayment_line_id: number | null;
+  repayment: { line_id: number; label: string; monthly_cents: number; automatic: boolean } | null;
   /** Common items only; null: the default, which may follow the property. */
   ownership: PercentShare[] | null;
   effective_ownership: PercentShare[];
@@ -370,6 +379,7 @@ export interface Portfolio {
   }[];
   evolution: { month: string; total_cents: number }[];
   loans: Loan[];
+  repayment_line_options: RepaymentOption[];
   wealth: Wealth;
 }
 

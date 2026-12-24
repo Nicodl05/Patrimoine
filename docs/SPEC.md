@@ -42,7 +42,7 @@ Connexion à nos banques, paiements automatiques, inscription publique, publicit
 - **Ligne de budget** : un montant prévu dans une box (« Parking, 100 €/mois »).
 - **Placement** : un investissement ou un bien (enveloppe, compte, immobilier), avec sa valeur actuelle.
 - **Ligne de détention** : un titre ou des liquidités dans un placement, avec sa quantité et son prix d'achat unitaire.
-- **Crédit** : un emprunt immobilier, suivi par son capital restant dû.
+- **Crédit** : un emprunt, suivi par son capital restant dû, et remboursé par une ligne de dépense du budget.
 - **Patrimoine net** : les actifs moins le capital restant dû des crédits.
 - **Commun / personnel** : pour nous deux, ou pour un seul membre.
 - **Reste** : ce qu'il reste à chacun à la fin du mois.
@@ -187,7 +187,7 @@ La page Budget donne la vue globale, regroupée par box ; Détail présente **ch
 - Livrets : classés en cash, zone France, par défaut. Un versement ou un retrait (montant ajouté, jamais sous 0 €) met à jour la valeur du jour.
 - Au départ, quatre lignes à 0 € : assurance-vie, PEA, CTO, SCPI.
 - Immobilier : valeur estimée saisie à la main, prix d'achat facultatif. Détails facultatifs : date d'achat, frais de notaire, surface, assurance habitation (assureur, montant mensuel, trimestriel ou annuel, ramené au mois).
-- Crédit : nom, propriétaire (un membre ou commun), capital restant dû, mensualité facultative, note. Détails facultatifs : prêteur, montant emprunté, taux annuel, date de première échéance, durée (480 mois au plus), assurance emprunteur (assureur, montant mensuel). Le capital restant dû est saisi à la main, ou calculé à la demande à partir du montant, du taux, de la date et de la durée (taux fixe, mensualités constantes hors assurance). Aucune ligne de budget n'est créée.
+- Crédit : nom, propriétaire (un membre ou commun), capital restant dû, mensualité facultative, note. Détails facultatifs : prêteur, montant emprunté, taux annuel, date de première échéance, durée (480 mois au plus), assurance emprunteur (assureur, montant mensuel). Le capital restant dû est saisi à la main, ou calculé à la demande à partir du montant, du taux, de la date et de la durée (taux fixe, mensualités constantes hors assurance). Aucune ligne de budget n'est créée. Un crédit peut désigner la ligne de dépense qui le rembourse ; sans choix, il est lié automatiquement s'il existe une seule ligne de la box Logement dont le libellé contient « prêt », « crédit » ou « emprunt » (hors assurance).
 
 **Lignes de détention**
 
@@ -232,8 +232,8 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
 ### Patrimoine
 
 - Quantités et prix sont stockés en texte décimal exact (8 décimales au plus pour les quantités, 6 pour les prix) et transportés en chaînes décimales. Valeur d'une ligne = quantité × prix, arrondie au centime (demi-centime vers le haut).
-- **Patrimoine net** = actifs − capital restant dû. Part d'une classe = sa valeur ÷ total des actifs ; la part du crédit = capital restant ÷ total des actifs. Un placement ou un bien commun est partagé selon les parts de détention saisies pour les deux membres (total 100 %), 50/50 par défaut. Un crédit commun a ses propres parts ; par défaut, il suit celles du bien immobilier s'il n'en existe qu'un et qu'il est commun, sinon 50/50.
-- **Vue d'un membre** (Budget et Invest) : ses lignes et placements personnels, plus sa part des lignes communes selon leur répartition, et sa part des placements, biens et crédits communs. Tous les crédits sont immobiliers : valeur nette immobilière = biens − capital restant dû.
+- **Patrimoine net** = actifs − capital restant dû. Part d'une classe = sa valeur ÷ total des actifs ; la part du crédit = capital restant ÷ total des actifs. Un placement ou un bien commun est partagé selon les parts de détention saisies pour les deux membres (total 100 %), 50/50 par défaut. Un crédit commun a ses propres parts ; sans parts saisies, il suit la répartition de la ligne de budget qui le rembourse (une ligne personnelle donne 100 % à son membre) ; à défaut de ligne (ou si la ligne commune est à 0 sans pourcentages), celles du bien immobilier s'il n'en existe qu'un et qu'il est commun, sinon 50/50.
+- **Vue d'un membre** (Budget et Invest) : ses lignes et placements personnels, plus sa part des lignes communes selon leur répartition, et sa part des placements, biens et crédits communs. Un crédit n'est rattaché à aucun bien ; la valeur nette immobilière reste calculée comme biens − capital restant dû de tous les crédits.
 - **Variation du mois** = valeur actuelle − dernière valeur connue au dernier jour du mois précédent (jours de Paris). Elle inclut les versements : ce n'est pas une performance. Une ligne sans relevé antérieur, ou de base 0, est exclue et signalée comme nouvelle. Pour le crédit, le capital remboursé augmente le patrimoine net.
 
 ---

@@ -1,4 +1,4 @@
-/** Texts of the apartment sheet, kept out of the main bundle. */
+/** Texts of the property and loan sheets, kept out of the main bundle. */
 export const fiche = {
   unsaved: 'Rien n’est enregistré tant que vous n’appuyez pas sur « Enregistrer ».',
   save: 'Enregistrer la fiche',
@@ -8,13 +8,21 @@ export const fiche = {
   property: 'Bien',
   loan: 'Crédit',
   insurance: 'Assurances',
+  create: 'Ajouter le crédit',
+  owner: 'Pour qui',
+  repayment: 'Remboursement',
+  repaymentLine: 'Ligne de remboursement',
+  autoLine: 'Automatique',
+  linked: 'Ligne liée',
+  automaticLink: 'liée automatiquement',
+  noLink: 'Aucune ligne liée.',
+  shares: 'Parts',
   name: 'Nom du bien',
   value: 'Valeur actuelle (€)',
   price: 'Prix d’achat (€)',
   purchaseDate: 'Date d’achat',
   notaryFees: 'Frais de notaire (€)',
   surface: 'Surface (m²)',
-  chooseLoan: 'Crédit affiché',
   loanName: 'Nom du crédit',
   lender: 'Banque',
   principal: 'Montant emprunté (€)',
@@ -45,7 +53,6 @@ export const fiche = {
   frequencies: { monthly: 'Mensuel', quarterly: 'Trimestriel', annual: 'Annuel' },
   monthly: 'Soit par mois',
   borrowerAmount: 'Cotisation par mois (€)',
-  noLoan: 'Renseignez d’abord le crédit pour ajouter son assurance.',
   invalid: {
     amount: 'Montant illisible. Exemple : 1 234,56',
     rate: 'Taux illisible. Exemple : 3,45',

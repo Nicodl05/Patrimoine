@@ -1,14 +1,18 @@
 /* Texts of the add and top-up panels, loaded with them. */
 import type { InvestmentType } from '../types';
+import { fr } from './fr';
+
+const titles = fr.placements.groups;
 
 export interface Choice {
   label: string;
-  type: InvestmentType;
+  /** A loan is added like a placement, through its own sheet. */
+  type: InvestmentType | 'loan';
   /** Prefilled name. */
   name: string;
 }
 
-const choice = (label: string, type: InvestmentType, name = label): Choice => ({
+const choice = (label: string, type: Choice['type'], name = label): Choice => ({
   label,
   type,
   name,
@@ -20,7 +24,7 @@ export const add = {
   balance: 'Solde actuel',
   groups: [
     {
-      title: 'Livrets',
+      title: titles.passbooks,
       choices: [
         choice('Livret A', 'livret_a'),
         choice('LDDS', 'ldds'),
@@ -28,18 +32,19 @@ export const add = {
         choice('Autre livret', 'livret', 'Livret'),
       ],
     },
-    { title: 'Bourse', choices: [choice('PEA', 'pea'), choice('CTO', 'cto')] },
-    { title: 'Assurance-vie', choices: [choice('Assurance-vie', 'assurance_vie')] },
-    { title: 'SCPI', choices: [choice('SCPI', 'scpi')] },
-    { title: 'Immobilier', choices: [choice('Appartement', 'real_estate')] },
+    { title: titles.market, choices: [choice('PEA', 'pea'), choice('CTO', 'cto')] },
+    { title: titles.life, choices: [choice('Assurance-vie', 'assurance_vie')] },
+    { title: titles.scpi, choices: [choice('SCPI', 'scpi')] },
+    { title: titles.realEstate, choices: [choice('Appartement', 'real_estate')] },
     {
-      title: 'Autres',
+      title: titles.other,
       choices: [
         choice('Crypto', 'crypto'),
         choice('Liquidités ou compte', 'livret', 'Liquidités'),
         choice('Autre placement', 'other', 'Placement'),
       ],
     },
+    { title: titles.loans, choices: [choice('Crédit', 'loan')] },
   ],
   direction: 'Opération',
   deposit: 'Ajouter',

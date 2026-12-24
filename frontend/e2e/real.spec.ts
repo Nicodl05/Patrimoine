@@ -498,10 +498,9 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
     await expect(sheet).toBeHidden();
   };
 
-  // Nothing owned yet: the class is left out of the list, the block offers to add one.
+  // Nothing owned yet: the class is left out of the list.
   await expect(page.getByTestId('class-real_estate')).toHaveCount(0);
-  const estate = page.getByTestId('real-estate');
-  await expect(estate).toContainText(fr.wealth.noProperty);
+  const placements = page.getByTestId('placements');
   const pick = async (choice: string) => {
     await page.getByRole('button', { name: fr.invest.add }).click();
     await sheet.getByRole('button', { name: choice, exact: true }).click();
@@ -516,12 +515,12 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await sheet.getByRole('button', { name: fr.close }).click();
   await page.getByTestId('class-real_estate').click();
   await expect(detail).toContainText(/240\s?000\s€/);
-  await expect(page.getByTestId('estate-equity')).toContainText(/265\s?000\s€/);
+  await expect(placements).toContainText('Appartement fictif');
 
-  await page.getByRole('button', { name: fr.wealth.addLoan }).click();
-  await sheet.getByLabel(fr.wealth.loanName).fill('Prêt fictif');
-  await sheet.getByLabel(fr.wealth.remaining).fill('300000');
-  await save(fr.wealth.addLoan);
+  await pick('Crédit');
+  await sheet.getByLabel(fiche.loanName).fill('Prêt fictif');
+  await sheet.getByLabel(fiche.remaining).fill('300000');
+  await save(fiche.create);
   // 265 000 + 500 - 300 000: negative, and said so.
   await expect(total).toContainText(/−34\s?500\s€/);
   await expect(page.getByText(fr.wealth.debtAboveAssets)).toBeVisible();
@@ -529,11 +528,14 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await page.getByTestId('loan-bar').click();
   await expect(page.getByTestId('class-loan')).toHaveAttribute('aria-pressed', 'true');
   await detail.getByRole('button', { name: fr.wealth.editLoan('Prêt fictif') }).click();
-  await sheet.getByLabel(fr.wealth.remaining).fill('212000');
-  await save(fr.wealth.saveChanges);
+  await sheet.getByLabel(fiche.remaining).fill('212000');
+  await sheet.getByRole('button', { name: fiche.save }).click();
+  await expect(sheet.getByText(fiche.saved)).toBeVisible();
+  await sheet.getByRole('button', { name: fr.close }).click();
   await expect(total).toContainText(/53\s?500\s€/);
-  await expect(page.getByTestId('estate-debt')).toContainText(/212\s?000\s€/);
-  await expect(page.getByTestId('estate-equity')).toContainText(/53\s?000\s€/);
+  await expect(
+    placements.getByRole('button', { name: fr.wealth.editLoan('Prêt fictif') }),
+  ).toContainText(/−212\s?000\s€/);
 
   // A line typed by hand replaces the value of the envelope, after a confirmation.
   await pick('PEA');

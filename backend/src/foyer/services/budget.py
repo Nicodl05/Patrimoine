@@ -11,7 +11,7 @@ from typing import Literal, cast
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from foyer.db.models import Box, BudgetLine, Member
+from foyer.db.models import Box, BudgetLine, Loan, Member
 from foyer.domain import budget as rules
 from foyer.importers.budget_csv import MAX_CENTS, ODD_SPACES
 from foyer.services.context import AppContext
@@ -220,6 +220,30 @@ def _only(index: int | None, pair: rules.Pair) -> rules.Pair:
     if index is None:
         return pair
     return (pair[0], 0) if index == 0 else (0, pair[1])
+
+
+@dataclass(frozen=True)
+class SpendingLine:
+    rule: rules.Line
+    box_name: str
+
+
+def spending_lines(db: Session) -> tuple[rules.Pair, list[SpendingLine]]:
+    """The household split basis, and the live spending lines in screen order."""
+    ids = _member_ids(db)
+    boxes = {box.id: box for box in _live_boxes(db)}
+    lines = [
+        _rule_line(row, boxes[row.box_id].special_kind, ids)
+        for row in _live_lines(db)
+        if row.box_id in boxes
+    ]
+    order = {box_id: rank for rank, box_id in enumerate(boxes)}
+    spending = [
+        SpendingLine(line, boxes[line.box_id].name)
+        for line in sorted(lines, key=lambda line: order[line.box_id])
+        if line.kind in rules.SPENDING_KINDS
+    ]
+    return rules.split_basis(lines), spending
 
 
 def read_snapshot(db: Session, member_id: int | None = None) -> Snapshot:
@@ -758,3 +782,9 @@ def startup_purge(ctx: AppContext) -> None:
         )
         # Lines still in a purged box are deleted ones: the foreign key cascades.
         db.execute(delete(Box).where(Box.id.in_(gone)))
+        # Ids of removed lines may be given again: no loan must keep pointing to them.
+        db.execute(
+            update(Loan)
+            .where(Loan.repayment_line_id.not_in(select(BudgetLine.id)))
+            .values(repayment_line_id=None)
+        )
