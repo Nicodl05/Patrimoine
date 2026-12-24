@@ -1,0 +1,20 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import HeaderActions from './HeaderActions.svelte';
+
+  let { title, intro = '', status }: { title: string; intro?: string; status?: Snippet } = $props();
+</script>
+
+<header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+  <div class="min-w-0 flex-1">
+    <div class="flex min-h-11 items-center">
+      <h1 tabindex="-1" class="text-[1.625rem] leading-tight outline-none sm:text-[1.875rem]">
+        {title}
+      </h1>
+    </div>
+    {#if intro}<p class="text-sm text-muted max-sm:hidden">{intro}</p>{/if}
+  </div>
+
+  <HeaderActions />
+  {#if status}<div class="w-full">{@render status()}</div>{/if}
+</header>

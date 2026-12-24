@@ -1,0 +1,8 @@
+﻿section;libelle;categorie;type;portee;personne;montant;frequence;repartition;part_Alex;part_Sam;provision;notes
+A;salaire alex;;income;INDIVIDUAL;ALEX;3 000,00;MONTHLY;;;;non;
+A;Salaire Sam;;INCOME;INDIVIDUAL;Sam;2000;MONTHLY;;;;non;
+B;Loyer ou pret;Divers;LOAN;COMMON;;900,50;MONTHLY;INCOME;;;non;
+C;Courses;alimentation;EXPENSE;COMMON;;100,01;MONTHLY;INCOME;;;non;"ticket ; marche"
+C;Croquettes;Animaux;EXPENSE;COMMON;;30;QUARTERLY;FIXED;4,00;6,00;oui;
+C;Friandises;ANIMAUX;EXPENSE;INDIVIDUAL;Sam;0;MONTHLY;;;;non;
+;;;;;;;;;;;;

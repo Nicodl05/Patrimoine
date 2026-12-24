@@ -1,0 +1,243 @@
+"""Budget rules (spec 5). Pure functions on integer cents: no float, no I/O.
+
+Pairs are always ordered (first member, second member); the first member is the one who
+receives the remaining cent of an uneven split.
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+Frequency = Literal["monthly", "quarterly", "annual"]
+SplitMode = Literal["equal", "income", "fixed"]
+BoxKind = Literal["income", "tax", "housing", "saving"]
+Status = Literal["green", "orange", "red"]
+
+Pair = tuple[int, int]
+
+MONTHS: dict[Frequency, int] = {"monthly": 1, "quarterly": 3, "annual": 12}
+# Box kinds that count as spending; None is an ordinary box.
+SPENDING_KINDS: frozenset[BoxKind | None] = frozenset({None, "housing"})
+MAX_SLICES = 8
+OTHER_SLICE_NAME = "Autres petites box"
+# Orange under 1/20 (5 %) of the income.
+_LOW_REMAINDER_DIVISOR = 20
+
+
+def nature(kind: BoxKind | None) -> str:
+    """What the lines of a box are; a line never changes nature by moving."""
+    return "spending" if kind in SPENDING_KINDS else str(kind)
+
+
+class SplitError(ValueError):
+    """Fixed shares do not add up to the monthly amount. The message is shown in French."""
+
+
+@dataclass(frozen=True)
+class Line:
+    """What the rules need to know about a budget line."""
+
+    id: int
+    box_id: int
+    kind: BoxKind | None
+    name: str
+    amount_cents: int
+    frequency: Frequency
+    owner: int | None  # 0 or 1 for a personal line, None for a common one
+    split_mode: SplitMode = "equal"
+    fixed: Pair | None = None
+    counts_in_split: bool = True
+
+
+@dataclass(frozen=True)
+class Totals:
+    """Monthly figures of a member, or of the household."""
+
+    income_cents: int
+    taxes_cents: int
+    personal_spending_cents: int
+    common_spending_cents: int
+    spending_cents: int
+    savings_cents: int
+    remainder_cents: int
+    status: Status
+
+
+@dataclass(frozen=True)
+class BoxInfo:
+    id: int
+    name: str
+    icon: str
+    color: str
+
+
+@dataclass(frozen=True)
+class Slice:
+    box_id: int | None  # None for the grouped slice
+    box_ids: tuple[int, ...]
+    name: str
+    icon: str | None
+    color: str | None
+    amount_cents: int
+    share_bp: int
+
+
+def monthly_cents(amount_cents: int, frequency: Frequency) -> int:
+    """Monthly equivalent of a non-negative amount, rounded half up to the cent."""
+    months = MONTHS[frequency]
+    return (2 * amount_cents + months) // (2 * months)
+
+
+def format_euros(cents: int) -> str:
+    """French format of a non-negative amount: 1 234,56 €."""
+    euros, rest = divmod(cents, 100)
+    grouped = f"{euros:,}".replace(",", "\u202f")
+    return f"{grouped},{rest:02d}\u00a0€"
+
+
+def split(
+    total_cents: int, mode: SplitMode, incomes: Pair = (0, 0), fixed: Pair | None = None
+) -> Pair:
+    """Share a monthly amount; the two shares always sum to the total.
+
+    Raises:
+        SplitError: fixed shares missing, negative or not adding up to the total.
+    """
+    if mode == "fixed":
+        if fixed is None:
+            raise SplitError("Indiquez le montant fixe de chaque membre")
+        if min(fixed) < 0:
+            raise SplitError("Les montants fixes ne peuvent pas être négatifs")
+        if sum(fixed) != total_cents:
+            raise SplitError(
+                f"La somme des montants fixes ({format_euros(sum(fixed))}) doit être égale "
+                f"au montant mensuel ({format_euros(total_cents)})"
+            )
+        return fixed
+    weights = incomes if mode == "income" and sum(incomes) > 0 else (1, 1)
+    # Flooring the second share gives the remaining cent to the first member.
+    second = total_cents * weights[1] // sum(weights)
+    return total_cents - second, second
+
+
+def split_basis(lines: Iterable[Line]) -> Pair:
+    """Monthly pre-tax income of each member used by the "by income" split."""
+    basis = [0, 0]
+    for line in lines:
+        if line.kind == "income" and line.owner is not None and line.counts_in_split:
+            basis[line.owner] += monthly_cents(line.amount_cents, line.frequency)
+    return basis[0], basis[1]
+
+
+def line_shares(line: Line, incomes: Pair) -> Pair:
+    """Who bears the monthly value of a line."""
+    total = monthly_cents(line.amount_cents, line.frequency)
+    if line.owner is not None:
+        return (total, 0) if line.owner == 0 else (0, total)
+    return split(total, line.split_mode, incomes, line.fixed)
+
+
+def sum_shares(lines: Iterable[Line], incomes: Pair) -> Pair:
+    """Monthly amount borne by each member for these lines; adds up to their monthly total.
+
+    `incomes` is the household split basis, not that of the lines given.
+    """
+    first = second = 0
+    for line in lines:
+        shares = line_shares(line, incomes)
+        first, second = first + shares[0], second + shares[1]
+    return first, second
+
+
+def status(remainder_cents: int, income_cents: int) -> Status:
+    if remainder_cents < 0:
+        return "red"
+    if remainder_cents * _LOW_REMAINDER_DIVISOR < income_cents:
+        return "orange"
+    return "green"
+
+
+def _totals(income: int, taxes: int, personal: int, common: int, savings: int) -> Totals:
+    remainder = income - taxes - personal - common - savings
+    return Totals(
+        income_cents=income,
+        taxes_cents=taxes,
+        personal_spending_cents=personal,
+        common_spending_cents=common,
+        spending_cents=personal + common,
+        savings_cents=savings,
+        remainder_cents=remainder,
+        status=status(remainder, income),
+    )
+
+
+def totals(lines: Sequence[Line]) -> tuple[tuple[Totals, Totals], Totals]:
+    """Per member and household figures; the household is the sum of both members."""
+    incomes = split_basis(lines)
+    keys = ("income", "tax", "personal", "common", "saving")
+    sums = [dict.fromkeys(keys, 0), dict.fromkeys(keys, 0)]
+    for line in lines:
+        if line.kind in SPENDING_KINDS:
+            key = "common" if line.owner is None else "personal"
+        else:
+            key = str(line.kind)
+        for member, share in enumerate(line_shares(line, incomes)):
+            sums[member][key] += share
+    first, second = (
+        _totals(s["income"], s["tax"], s["personal"], s["common"], s["saving"]) for s in sums
+    )
+    household = _totals(
+        first.income_cents + second.income_cents,
+        first.taxes_cents + second.taxes_cents,
+        first.personal_spending_cents + second.personal_spending_cents,
+        first.common_spending_cents + second.common_spending_cents,
+        first.savings_cents + second.savings_cents,
+    )
+    return (first, second), household
+
+
+def share_bp(part_cents: int, whole_cents: int) -> int:
+    """Share in basis points (10000 = 100 %), rounded half up."""
+    if whole_cents <= 0:
+        return 0
+    return (2 * part_cents * 10_000 + whole_cents) // (2 * whole_cents)
+
+
+def pie(boxes: Sequence[BoxInfo], amounts: dict[int, int]) -> tuple[int, list[Slice]]:
+    """Total and slices, largest first; beyond MAX_SLICES the smallest are grouped.
+
+    `boxes` gives the order used between equal amounts. Empty boxes have no slice.
+    """
+    total = sum(amounts.values())
+    ranked = sorted(
+        (box for box in boxes if amounts.get(box.id, 0) > 0),
+        key=lambda box: -amounts[box.id],
+    )
+    kept = ranked if len(ranked) <= MAX_SLICES else ranked[: MAX_SLICES - 1]
+    slices = [
+        Slice(
+            box_id=box.id,
+            box_ids=(box.id,),
+            name=box.name,
+            icon=box.icon,
+            color=box.color,
+            amount_cents=amounts[box.id],
+            share_bp=share_bp(amounts[box.id], total),
+        )
+        for box in kept
+    ]
+    rest = ranked[len(kept) :]
+    if rest:
+        amount = sum(amounts[box.id] for box in rest)
+        slices.append(
+            Slice(
+                box_id=None,
+                box_ids=tuple(box.id for box in rest),
+                name=OTHER_SLICE_NAME,
+                icon=None,
+                color=None,
+                amount_cents=amount,
+                share_bp=share_bp(amount, total),
+            )
+        )
+    return total, slices

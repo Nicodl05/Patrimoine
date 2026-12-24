@@ -1,0 +1,59 @@
+# VCS
+.git
+
+# Private and real data
+**/private
+**/data
+**/exports
+**/imports
+**/backups
+**/*.foyerbak
+# Budgets and bank statements; only fictitious fixtures and app data are kept.
+**/*.csv
+!**/fixtures/**/*.csv
+!backend/src/foyer/**/*.csv
+**/*.db
+**/*.db-*
+**/*.sqlite*
+
+# Environment and secrets
+**/.env*
+!.env.example
+**/secrets
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+
+# Dependencies and builds
+**/node_modules
+**/dist
+**/.venv
+**/*.egg-info
+**/*.tsbuildinfo
+
+# Caches
+**/__pycache__
+**/*.py[cod]
+**/.cache
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+**/.vite
+**/.eslintcache
+
+# Test reports
+**/.coverage
+**/.coverage.*
+**/coverage
+**/coverage.xml
+**/htmlcov
+**/e2e/screenshots
+**/playwright-report
+**/test-results
+**/blob-report
+**/junit*.xml
+
+# OS
+**/.DS_Store

@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import { fr } from '../src/lib/i18n/fr';
+import { PAGE_PATHS } from './paths';
+
+const SIZES = [
+  [375, 812],
+  [768, 1024],
+  [1100, 800],
+  [1440, 900],
+] as const;
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const [width, height] of SIZES) {
+    test(`screenshots ${theme} ${width}`, async ({ page }) => {
+      // Captures follow the emulated device theme.
+      await page.addInitScript(() => {
+        localStorage.setItem('foyer.theme', 'auto');
+      });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      const shot = (name: string) =>
+        page.screenshot({ path: `e2e/screenshots/${name}-${theme}-${width}.png` });
+      for (const [name, path] of PAGE_PATHS) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        if (name === 'budget') await expect(page.getByTestId('donut-total')).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await shot(name);
+        if (name === 'invest') await expect(page.getByTestId('invest-total')).toBeVisible();
+        if (name === 'invest') await shot(name);
+        if (name === 'home' || name === 'detail' || name === 'invest')
+          await page.screenshot({
+            path: `e2e/screenshots/${name}-full-${theme}-${width}.png`,
+            fullPage: true,
+          });
+      }
+      await page.goto('/invest');
+      await page.getByTestId('class-pea').click();
+      await page.getByRole('button', { name: fr.invest.details('PEA Alex') }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shot('investsheet');
+      await page.goto('/budget');
+      await expect(page.getByTestId('donut-total')).toBeVisible();
+      await page.screenshot({
+        path: `e2e/screenshots/budget-full-${theme}-${width}.png`,
+        fullPage: true,
+      });
+      await page.getByRole('button', { name: fr.budget.details('Taxe foncière') }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shot('sheet');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: fr.budget.menu('Vacances') }).click();
+      await page.getByRole('button', { name: fr.box.edit }).click();
+      await shot('boxsheet');
+    });
+  }
+}

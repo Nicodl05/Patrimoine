@@ -1,0 +1,32 @@
+name: foyer
+
+services:
+  app:
+    build: .
+    # Same uid as the image, so a new data volume is writable without any setup.
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      FOYER_DATA_DIR: /data
+      FOYER_STATIC_DIR: /app/static
+      # 1 = demo mode (fictitious data in a separate database).
+      FOYER_DEMO: "${FOYER_DEMO:-0}"
+    volumes:
+      - foyer-data:/data
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+    restart: unless-stopped
+    pids_limit: 200
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  foyer-data:

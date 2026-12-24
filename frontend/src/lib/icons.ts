@@ -1,0 +1,47 @@
+// Hand-made 24x24 line icons.
+export const ICON_PATHS = {
+  dashboard: 'M4 4h7v9H4zM13 4h7v5h-7zM4 15h7v5H4zM13 11h7v9h-7z',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  home: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-5h4v5',
+  // Box icons, keys of the API.
+  income: 'M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v5h16v-5',
+  tax: 'M3 9 12 4l9 5M4.5 9h15M6 12v6M10 12v6M14 12v6M18 12v6M3 21h18',
+  cart: 'M3 4h2.5L8 15h10l2-8H6.2M9 19.5h.01M17 19.5h.01',
+  car: 'M5 11l1.7-5h10.6l1.7 5M4 11h16v6H4zM6.5 17v2.5M17.5 17v2.5M7.5 14h.01M16.5 14h.01',
+  phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+  shield: 'M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4',
+  health: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z',
+  leisure: 'M4 5h16l-8 9zM12 14v6M8 20h8M7 8.5h10',
+  vacation:
+    'M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19',
+  gift: 'M4 11v10h16V11M3 7h18v4H3zM12 7v14M12 7C10 7 7.5 6 7.5 4.5S10.5 3 12 7c1.5-4 4.5-4 4.5-2.5S14 7 12 7',
+  care: 'M6 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6M6 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6M8.5 8 20 18M8.5 16 20 6',
+  bank: 'M3 6h18v12H3zM3 10h18M6.5 14.5h4',
+  other: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM16.5 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5',
+  savings:
+    'M5 11a7 6 0 0 1 12-3l3-1-1 4 2 1v3h-2.5L17 18v2h-3v-1.5h-3V20H8v-2.5A6 6 0 0 1 5 13H3v-2zM15.5 11.5h.01',
+  budget: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6',
+  detail: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  invest: 'M4 4v16h16M7 15l4-5 3 3 5-7M15.5 6H19v3.5',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  plus: 'M12 5v14M5 12h14',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  eyeOff: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM4 20 20 4',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  close: 'M6 6l12 12M18 6 6 18',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  warning: 'M12 4 2.5 20h19zM12 10v4M12 17h.01',
+  alert: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 8v5M12 16h.01',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  trash: 'M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+} as const;
+
+export type IconName = keyof typeof ICON_PATHS;
