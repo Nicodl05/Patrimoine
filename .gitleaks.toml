@@ -1,0 +1,16 @@
+# Default rules stay enabled. The allowlist needs both an exact file and an exact value.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fictitious passwords used by the backend tests"
+condition = "AND"
+paths = [
+  '''^backend/tests/conftest\.py$''',
+  '''^backend/tests/budget/test_defaults\.py$''',
+  '''^backend/tests/investments/test_placeholders\.py$''',
+]
+regexes = [
+  '''^correct-horse-battery-kite-77$''',
+  '''^lantern-orchid-quarry-vessel-91$''',
+]
