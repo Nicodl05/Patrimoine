@@ -9,11 +9,21 @@ export class ApiError extends Error {
   /** Seconds to wait, from Retry-After on a throttled call; 0 when not given. */
   readonly retryAfter: number;
 
-  constructor(status: number, title: string, field = '', retryAfter = 0) {
+  /** Index of the refused operation of a batch. */
+  readonly operation: number | null;
+
+  constructor(
+    status: number,
+    title: string,
+    field = '',
+    retryAfter = 0,
+    operation: number | null = null,
+  ) {
     super(title);
     this.status = status;
     this.field = field;
     this.retryAfter = retryAfter;
+    this.operation = operation;
   }
 }
 
@@ -42,13 +52,18 @@ async function send(
 /** The error a refused call carries. A proxy may answer without a JSON body. */
 async function refusal(response: Response): Promise<ApiError> {
   const payload: unknown = await response.json().catch(() => null);
-  const { title, fields } = (payload ?? {}) as { title?: unknown; fields?: unknown };
+  const { title, fields, operation_index } = (payload ?? {}) as {
+    title?: unknown;
+    fields?: unknown;
+    operation_index?: unknown;
+  };
   const first: unknown = Array.isArray(fields) ? fields[0] : undefined;
   return new ApiError(
     response.status,
     typeof title === 'string' ? title : '',
     typeof first === 'string' ? first : '',
     Number(response.headers.get('Retry-After')) || 0,
+    typeof operation_index === 'number' ? operation_index : null,
   );
 }
 

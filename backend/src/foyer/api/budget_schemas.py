@@ -97,6 +97,88 @@ class LineUpdate(_Patch):
     note: str | None = Field(default=None, max_length=2000)
 
 
+# Batches: a negative id names something created earlier in the same request.
+Ref = Annotated[int, Field(strict=True, ge=-(2**53), le=2**53)]
+TempId = Annotated[int, Field(strict=True, ge=-9_999_999, le=-1)]
+MAX_OPERATIONS = 500
+
+
+class BatchLineCreate(LineCreate):
+    box_id: Ref
+
+
+class BatchLineUpdate(LineUpdate):
+    box_id: Ref | None = None
+
+
+class BoxCreateOp(_Request):
+    op: Literal["box.create"]
+    temp_id: TempId
+    data: BoxCreate
+
+
+class BoxUpdateOp(_Request):
+    op: Literal["box.update"]
+    id: Ref
+    data: BoxUpdate
+
+
+class BoxDeleteOp(_Request):
+    op: Literal["box.delete"]
+    id: Ref
+    lines: Literal["move", "delete"] | None = None
+    target_box_id: Ref | None = None
+
+
+class BoxDuplicateOp(_Request):
+    op: Literal["box.duplicate"]
+    id: Ref
+    temp_id: TempId
+
+
+class BoxReorderOp(_Request):
+    op: Literal["box.reorder"]
+    box_ids: list[Ref] = Field(max_length=500)
+
+
+class LineCreateOp(_Request):
+    op: Literal["line.create"]
+    temp_id: TempId
+    data: BatchLineCreate
+
+
+class LineUpdateOp(_Request):
+    op: Literal["line.update"]
+    id: Ref
+    data: BatchLineUpdate
+
+
+class LineDeleteOp(_Request):
+    op: Literal["line.delete"]
+    id: Ref
+
+
+Operation = Annotated[
+    BoxCreateOp
+    | BoxUpdateOp
+    | BoxDeleteOp
+    | BoxDuplicateOp
+    | BoxReorderOp
+    | LineCreateOp
+    | LineUpdateOp
+    | LineDeleteOp,
+    Field(discriminator="op"),
+]
+
+
+class ApplyRequest(_Request):
+    operations: list[Operation] = Field(max_length=MAX_OPERATIONS)
+
+
+class SimulateRequest(ApplyRequest):
+    member: Id | None = None
+
+
 class _Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

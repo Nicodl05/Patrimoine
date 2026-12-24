@@ -3,7 +3,7 @@
   import { store } from '../../lib/budget.svelte';
   import { fr } from '../../lib/i18n/fr';
   import type { Budget } from '../../lib/types';
-  import { view, type BoxPanel } from '../../lib/ui.svelte';
+  import { closeEdits, view, type BoxPanel } from '../../lib/ui.svelte';
   import BottomSheet from '../BottomSheet.svelte';
   import BoxSheet from './BoxSheet.svelte';
   import LineSheet from './LineSheet.svelte';
@@ -18,10 +18,7 @@
     budget.boxes.flatMap((box) => box.lines).find((line) => line.id === view.detailsOf),
   );
 
-  onMount(() => () => {
-    view.editing = view.addingIn = view.detailsOf = view.undo = null;
-    view.highlighted = [];
-  });
+  onMount(() => closeEdits);
 </script>
 
 <svelte:window

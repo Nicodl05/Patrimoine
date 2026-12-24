@@ -28,6 +28,9 @@ SECURITY_HEADERS = {
 }
 # Declared sizes are refused here; FastAPI's router limit covers chunked bodies.
 MAX_BODY_BYTES = 16 * 1024
+# A batch of up to 500 simulated operations.
+BATCH_PATHS = ("/api/budget/simulate", "/api/budget/apply")
+BATCH_MAX_BODY_BYTES = 512 * 1024
 # The CSV imports carry a whole file.
 IMPORT_PATH = "/api/budget/import"
 BROKER_IMPORT_PATH = "/api/investments/import"
@@ -127,6 +130,8 @@ class SecurityMiddleware:
         length = headers.get("content-length", "0")
         is_import = scope["path"].startswith((f"{IMPORT_PATH}/", f"{BROKER_IMPORT_PATH}/"))
         limit = IMPORT_MAX_BODY_BYTES if is_import else MAX_BODY_BYTES
+        if scope["path"] in BATCH_PATHS:
+            limit = BATCH_MAX_BODY_BYTES
         if scope["path"] == RESTORE_PATH:
             limit = RESTORE_MAX_BODY_BYTES
         if not length.isdigit() or int(length) > limit:

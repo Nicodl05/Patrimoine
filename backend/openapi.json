@@ -34,6 +34,62 @@
         "title": "AbsentLineOut",
         "type": "object"
       },
+      "ApplyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "operations": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "box.create": "#/components/schemas/BoxCreateOp",
+                  "box.delete": "#/components/schemas/BoxDeleteOp",
+                  "box.duplicate": "#/components/schemas/BoxDuplicateOp",
+                  "box.reorder": "#/components/schemas/BoxReorderOp",
+                  "box.update": "#/components/schemas/BoxUpdateOp",
+                  "line.create": "#/components/schemas/LineCreateOp",
+                  "line.delete": "#/components/schemas/LineDeleteOp",
+                  "line.update": "#/components/schemas/LineUpdateOp"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/BoxCreateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxUpdateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxDeleteOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxDuplicateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxReorderOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineCreateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineUpdateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineDeleteOp"
+                }
+              ]
+            },
+            "maxItems": 500,
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "operations"
+        ],
+        "title": "ApplyRequest",
+        "type": "object"
+      },
       "AssetClassAmountsOut": {
         "properties": {
           "asset_class": {
@@ -124,6 +180,274 @@
         "title": "BackupRestoreRequest",
         "type": "object"
       },
+      "BatchLineCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 100000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "box_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Box Id",
+            "type": "integer"
+          },
+          "counts_in_split": {
+            "default": true,
+            "title": "Counts In Split",
+            "type": "boolean"
+          },
+          "fixed_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FixedShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Shares"
+          },
+          "frequency": {
+            "default": "monthly",
+            "enum": [
+              "monthly",
+              "quarterly",
+              "annual"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "is_provision": {
+            "default": false,
+            "title": "Is Provision",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "percent_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PercentShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Shares"
+          },
+          "split_mode": {
+            "default": "equal",
+            "enum": [
+              "equal",
+              "income",
+              "fixed",
+              "percent"
+            ],
+            "title": "Split Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box_id",
+          "name",
+          "amount_cents"
+        ],
+        "title": "BatchLineCreate",
+        "type": "object"
+      },
+      "BatchLineUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "box_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": -9007199254740992.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box Id"
+          },
+          "counts_in_split": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts In Split"
+          },
+          "fixed_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FixedShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Shares"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "monthly",
+                  "quarterly",
+                  "annual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency"
+          },
+          "is_provision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Provision"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "percent_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PercentShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Shares"
+          },
+          "split_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "equal",
+                  "income",
+                  "fixed",
+                  "percent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Mode"
+          }
+        },
+        "title": "BatchLineUpdate",
+        "type": "object"
+      },
       "BoxCreate": {
         "additionalProperties": false,
         "properties": {
@@ -149,6 +473,111 @@
           "name"
         ],
         "title": "BoxCreate",
+        "type": "object"
+      },
+      "BoxCreateOp": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BoxCreate"
+          },
+          "op": {
+            "const": "box.create",
+            "title": "Op",
+            "type": "string"
+          },
+          "temp_id": {
+            "maximum": -1.0,
+            "minimum": -9999999.0,
+            "title": "Temp Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "temp_id",
+          "data"
+        ],
+        "title": "BoxCreateOp",
+        "type": "object"
+      },
+      "BoxDeleteOp": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "enum": [
+                  "move",
+                  "delete"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          },
+          "op": {
+            "const": "box.delete",
+            "title": "Op",
+            "type": "string"
+          },
+          "target_box_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": -9007199254740992.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Box Id"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "title": "BoxDeleteOp",
+        "type": "object"
+      },
+      "BoxDuplicateOp": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "op": {
+            "const": "box.duplicate",
+            "title": "Op",
+            "type": "string"
+          },
+          "temp_id": {
+            "maximum": -1.0,
+            "minimum": -9999999.0,
+            "title": "Temp Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "temp_id"
+        ],
+        "title": "BoxDuplicateOp",
         "type": "object"
       },
       "BoxOrder": {
@@ -255,6 +684,32 @@
         "title": "BoxOut",
         "type": "object"
       },
+      "BoxReorderOp": {
+        "additionalProperties": false,
+        "properties": {
+          "box_ids": {
+            "items": {
+              "maximum": 9007199254740992.0,
+              "minimum": -9007199254740992.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Box Ids",
+            "type": "array"
+          },
+          "op": {
+            "const": "box.reorder",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "box_ids"
+        ],
+        "title": "BoxReorderOp",
+        "type": "object"
+      },
       "BoxUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -296,6 +751,32 @@
           }
         },
         "title": "BoxUpdate",
+        "type": "object"
+      },
+      "BoxUpdateOp": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BoxUpdate"
+          },
+          "id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "op": {
+            "const": "box.update",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "data"
+        ],
+        "title": "BoxUpdateOp",
         "type": "object"
       },
       "BrokerConfirmRequest": {
@@ -1525,6 +2006,80 @@
         "title": "LargestLineOut",
         "type": "object"
       },
+      "LineCreateOp": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BatchLineCreate"
+          },
+          "op": {
+            "const": "line.create",
+            "title": "Op",
+            "type": "string"
+          },
+          "temp_id": {
+            "maximum": -1.0,
+            "minimum": -9999999.0,
+            "title": "Temp Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "temp_id",
+          "data"
+        ],
+        "title": "LineCreateOp",
+        "type": "object"
+      },
+      "LineDeleteOp": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "op": {
+            "const": "line.delete",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "title": "LineDeleteOp",
+        "type": "object"
+      },
+      "LineUpdateOp": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BatchLineUpdate"
+          },
+          "id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "op": {
+            "const": "line.update",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "data"
+        ],
+        "title": "LineUpdateOp",
+        "type": "object"
+      },
       "LoanCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2373,6 +2928,75 @@
           "amount_cents"
         ],
         "title": "ShareOut",
+        "type": "object"
+      },
+      "SimulateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "member": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "operations": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "box.create": "#/components/schemas/BoxCreateOp",
+                  "box.delete": "#/components/schemas/BoxDeleteOp",
+                  "box.duplicate": "#/components/schemas/BoxDuplicateOp",
+                  "box.reorder": "#/components/schemas/BoxReorderOp",
+                  "box.update": "#/components/schemas/BoxUpdateOp",
+                  "line.create": "#/components/schemas/LineCreateOp",
+                  "line.delete": "#/components/schemas/LineDeleteOp",
+                  "line.update": "#/components/schemas/LineUpdateOp"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/BoxCreateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxUpdateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxDeleteOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxDuplicateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/BoxReorderOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineCreateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineUpdateOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineDeleteOp"
+                }
+              ]
+            },
+            "maxItems": 500,
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "operations"
+        ],
+        "title": "SimulateRequest",
         "type": "object"
       },
       "SliceOut": {
@@ -4185,6 +4809,47 @@
         ]
       }
     },
+    "/api/budget/apply": {
+      "post": {
+        "operationId": "apply_api_budget_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
     "/api/budget/import/confirm": {
       "post": {
         "operationId": "confirm_import_api_budget_import_confirm_post",
@@ -4262,6 +4927,47 @@
           }
         },
         "summary": "Preview Import",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/budget/simulate": {
+      "post": {
+        "operationId": "simulate_api_budget_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate",
         "tags": [
           "budget"
         ]

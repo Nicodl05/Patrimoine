@@ -11,6 +11,12 @@ export const view = $state({
   undo: null as { message: string; restore: string; key: number } | null,
 });
 
+/** Closes whatever points at a line or a box that may no longer exist. */
+export function closeEdits(): void {
+  view.editing = view.addingIn = view.detailsOf = view.undo = null;
+  view.highlighted = [];
+}
+
 export function offerUndo(message: string, restore: string): void {
   view.undo = { message, restore, key: (view.undo?.key ?? 0) + 1 };
 }

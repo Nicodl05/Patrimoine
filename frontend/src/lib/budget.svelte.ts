@@ -5,6 +5,14 @@
  */
 import { ApiError, request, type Method } from './api';
 import { chooseScope, scope, scoped } from './scope.svelte';
+import {
+  refresh,
+  simulate,
+  simulated,
+  simulation,
+  simulationDrafts,
+  stop,
+} from './simulation.svelte';
 import { session, signedOut } from './session.svelte';
 import type {
   Budget,
@@ -59,13 +67,20 @@ export const store = $state<Store>({
 let queue = $state.raw<Write[]>([]);
 let running = false;
 
+/** What the budget pages show: the simulation when there is one. */
+export const shownBudget = (): Budget | null => simulated() ?? store.budget;
+
+const drafts = (): Draft[] => [...queue.map((w) => w.draft), ...simulationDrafts()];
+
 export function pendingPatch(lineId: number): LinePatch {
-  const patches = queue.filter((w) => w.draft.lineId === lineId).map((w) => w.draft.patch);
+  const patches = drafts()
+    .filter((draft) => draft.lineId === lineId)
+    .map((draft) => draft.patch);
   return Object.assign({}, ...patches) as LinePatch;
 }
 
 export function pendingLines(boxId: number): NonNullable<Draft['newLine']>[] {
-  return queue.flatMap((w) => (w.draft.newLine?.box_id === boxId ? [w.draft.newLine] : []));
+  return drafts().flatMap((draft) => (draft.newLine?.box_id === boxId ? [draft.newLine] : []));
 }
 
 /** The payload for whoever is selected, or null when the choice changed meanwhile. */
@@ -87,6 +102,7 @@ async function fetchScoped<T extends Budget | Portfolio>(path: string): Promise<
 
 export async function loadBudget(): Promise<void> {
   store.loadFailed = false;
+  refresh();
   try {
     const budget = await fetchScoped<Budget>('/api/budget');
     // A write that finished meanwhile carries a newer snapshot.
@@ -142,6 +158,8 @@ export function write(
   body?: unknown,
   draft: Draft = {},
 ): Promise<Result> {
+  const simulating = simulation.active ? simulate(method, path, body, draft) : undefined;
+  if (simulating) return simulating;
   return new Promise((done) => {
     queue = [...queue, { method, path, body, draft, done }];
     if (store.status !== 'failed') void run();
@@ -162,6 +180,7 @@ export function discard(): void {
 
 export function reset(): void {
   discard();
+  stop();
   store.budget = null;
   store.portfolio = null;
   store.refused = '';

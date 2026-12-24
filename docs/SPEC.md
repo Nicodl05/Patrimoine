@@ -151,7 +151,7 @@ Alertes, courtes et utiles : reste négatif, reste sous 5 % des revenus.
 
 **Box proposées au départ** : Alimentation, Transport, Abonnements & télécom, Assurances, Santé, Loisirs & sorties, Vacances, Cadeaux, Soins personnels, Frais bancaires, Autres.
 
-**Enregistrement automatique** à chaque modification, avec un état visible (« Enregistré »). Après une suppression, un bouton « Annuler » reste affiché quelques secondes. Si l'enregistrement échoue, la valeur saisie reste à l'écran et on peut réessayer.
+**Enregistrement automatique** à chaque modification, avec un état visible (« Enregistré »). Après une suppression, un bouton « Annuler » reste affiché quelques secondes. Si l'enregistrement échoue, la valeur saisie reste à l'écran et on peut réessayer. Un mode « Simulation » permet d'essayer des modifications du budget sans les enregistrer, puis de les appliquer toutes ensemble ou de les abandonner.
 
 **Graphiques en direct**
 

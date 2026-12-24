@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends
 
 from foyer.api import budget_schemas as schemas
 from foyer.api.deps import Context, require_session
-from foyer.api.middleware import MAX_BODY_BYTES
-from foyer.services import budget
+from foyer.api.middleware import BATCH_MAX_BODY_BYTES, MAX_BODY_BYTES
+from foyer.services import budget, budget_batch
 
 router = APIRouter(
     prefix="/api",
@@ -33,6 +33,56 @@ def _percent(shares: list[schemas.PercentShare] | None) -> dict[int, int] | None
 @router.get("/budget")
 def get_budget(ctx: Context, member: int | None = None) -> schemas.BudgetOut:
     return schemas.BudgetOut.model_validate(budget.snapshot(ctx, member))
+
+
+def _line_data(body: schemas.LineCreate) -> budget.LineData:
+    values = body.model_dump(exclude={"fixed_shares", "percent_shares"})
+    return budget.LineData(
+        fixed_shares=_fixed(body.fixed_shares),
+        percent_shares=_percent(body.percent_shares),
+        **values,
+    )
+
+
+def _line_changes(body: schemas.LineUpdate) -> dict[str, object]:
+    changes = body.model_dump(exclude_unset=True, exclude={"fixed_shares", "percent_shares"})
+    if "fixed_shares" in body.model_fields_set:
+        changes["fixed_shares"] = _fixed(body.fixed_shares)
+    if "percent_shares" in body.model_fields_set:
+        changes["percent_shares"] = _percent(body.percent_shares)
+    return changes
+
+
+def _operation(item: schemas.Operation) -> budget_batch.Operation:  # noqa: PLR0911  # one per kind
+    match item:
+        case schemas.BoxCreateOp(temp_id=temp_id, data=data):
+            return budget_batch.CreateBox(temp_id, data.name, data.icon, data.color)
+        case schemas.BoxUpdateOp(id=box_id, data=changes):
+            return budget_batch.UpdateBox(box_id, changes.name, changes.icon, changes.color)
+        case schemas.BoxDeleteOp():
+            return budget_batch.DeleteBox(item.id, item.lines, item.target_box_id)
+        case schemas.BoxDuplicateOp():
+            return budget_batch.DuplicateBox(item.id, item.temp_id)
+        case schemas.BoxReorderOp():
+            return budget_batch.ReorderBoxes(tuple(item.box_ids))
+        case schemas.LineCreateOp():
+            return budget_batch.CreateLine(item.temp_id, _line_data(item.data))
+        case schemas.LineUpdateOp():
+            return budget_batch.UpdateLine(item.id, _line_changes(item.data))
+        case schemas.LineDeleteOp():
+            return budget_batch.DeleteLine(item.id)
+
+
+@router.post("/budget/simulate", max_body_size=BATCH_MAX_BODY_BYTES)
+def simulate(body: schemas.SimulateRequest, ctx: Context) -> schemas.BudgetOut:
+    operations = [_operation(item) for item in body.operations]
+    return schemas.BudgetOut.model_validate(budget_batch.simulate(ctx, operations, body.member))
+
+
+@router.post("/budget/apply", max_body_size=BATCH_MAX_BODY_BYTES)
+def apply(body: schemas.ApplyRequest, ctx: Context) -> schemas.BudgetOut:
+    operations = [_operation(item) for item in body.operations]
+    return schemas.BudgetOut.model_validate(budget_batch.apply(ctx, operations))
 
 
 @router.post("/boxes", status_code=201)
@@ -72,23 +122,12 @@ def restore_box(box_id: int, ctx: Context) -> schemas.BudgetChange:
 
 @router.post("/lines", status_code=201)
 def create_line(body: schemas.LineCreate, ctx: Context) -> schemas.BudgetChange:
-    values = body.model_dump(exclude={"fixed_shares", "percent_shares"})
-    data = budget.LineData(
-        fixed_shares=_fixed(body.fixed_shares),
-        percent_shares=_percent(body.percent_shares),
-        **values,
-    )
-    return _change(budget.create_line(ctx, data))
+    return _change(budget.create_line(ctx, _line_data(body)))
 
 
 @router.patch("/lines/{line_id}")
 def update_line(line_id: int, body: schemas.LineUpdate, ctx: Context) -> schemas.BudgetChange:
-    changes = body.model_dump(exclude_unset=True, exclude={"fixed_shares", "percent_shares"})
-    if "fixed_shares" in body.model_fields_set:
-        changes["fixed_shares"] = _fixed(body.fixed_shares)
-    if "percent_shares" in body.model_fields_set:
-        changes["percent_shares"] = _percent(body.percent_shares)
-    return _change(budget.update_line(ctx, line_id, changes))
+    return _change(budget.update_line(ctx, line_id, _line_changes(body)))
 
 
 @router.delete("/lines/{line_id}")

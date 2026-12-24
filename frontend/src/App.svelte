@@ -2,10 +2,12 @@
   import { tick, untrack } from 'svelte';
   import DemoBanner from './components/DemoBanner.svelte';
   import Nav from './components/Nav.svelte';
+  import SimBanner from './components/budget/SimBanner.svelte';
   import { fr } from './lib/i18n/fr';
   import { route, type Page } from './lib/router.svelte';
   import { reset } from './lib/budget.svelte';
   import { session, startSession } from './lib/session.svelte';
+  import { changes, simulation } from './lib/simulation.svelte';
   import Budget from './pages/Budget.svelte';
   import Detail from './pages/Detail.svelte';
   import Home from './pages/Home.svelte';
@@ -23,6 +25,7 @@
   };
 
   let main = $state<HTMLElement>();
+  let bannerHeight = $state(0);
   let shown: Page = untrack(() => route.page);
 
   const Current = $derived(pages[route.page]);
@@ -48,6 +51,12 @@
   });
 </script>
 
+<svelte:window
+  onbeforeunload={(event: BeforeUnloadEvent) => {
+    if (changes()) event.preventDefault();
+  }}
+/>
+
 {#if session.status === 'ready'}
   <a
     href="#contenu"
@@ -56,9 +65,16 @@
     {fr.skipToContent}
   </a>
   <Nav />
-  <div class="sm:pl-18 lg:pl-[212px]">
+  <div
+    class="sm:pl-18 lg:pl-[212px]"
+    style:--sim-h={simulation.active ? `${bannerHeight}px` : null}
+  >
     {#if session.demo}<DemoBanner />{/if}
+    {#if simulation.active}
+      <div class="sticky top-0 z-20" bind:offsetHeight={bannerHeight}><SimBanner /></div>
+    {/if}
     <main
+      inert={simulation.applying}
       bind:this={main}
       id="contenu"
       tabindex="-1"

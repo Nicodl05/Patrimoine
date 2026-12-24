@@ -4,6 +4,7 @@
   import { fr } from '../../lib/i18n/fr';
   import { followLink, PATHS } from '../../lib/router.svelte';
   import { session, signedOut } from '../../lib/session.svelte';
+  import { simulation } from '../../lib/simulation.svelte';
   import type { ImportPreview, ImportResult } from '../../lib/types';
   import Amount from '../Amount.svelte';
   import Icon from '../Icon.svelte';
@@ -108,12 +109,13 @@
         type="file"
         accept=".csv,text/csv"
         class="absolute inset-0 size-full cursor-pointer opacity-0"
-        disabled={busy}
+        disabled={busy || simulation.active}
         {onchange}
       />
     </label>
     <p class="min-w-0 text-sm break-all text-muted">{fileName}</p>
   </div>
+  {#if simulation.active}<p class="mt-3 text-sm text-warn">{fr.sim.noImport}</p>{/if}
   {#if busy}<p class="mt-3 text-sm text-muted" role="status">{fr.import.reading}</p>{/if}
   {#if error}<p class="mt-3 text-sm font-semibold text-bad" role="alert">{error}</p>{/if}
 
@@ -218,7 +220,10 @@
       <button
         type="button"
         class="btn-secondary !border-accent text-accent"
-        disabled={busy || !preview.valid || (preview.missing_boxes.length > 0 && !create)}
+        disabled={busy ||
+          !preview.valid ||
+          (preview.missing_boxes.length > 0 && !create) ||
+          simulation.active}
         onclick={() => void confirm()}
       >
         {fr.import.confirm}

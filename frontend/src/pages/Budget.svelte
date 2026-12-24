@@ -8,15 +8,16 @@
   import Charts from '../components/charts/Charts.svelte';
   import PageHeader from '../components/PageHeader.svelte';
   import ScopeSelector from '../components/ScopeSelector.svelte';
+  import SimToggle from '../components/budget/SimToggle.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { isBlank } from '../lib/boxes';
-  import { loadBudget, retry, store } from '../lib/budget.svelte';
+  import { loadBudget, retry, shownBudget, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
   import type { BoxPanel } from '../lib/ui.svelte';
 
   let boxPanel = $state<BoxPanel>(null);
 
-  const budget = $derived(store.budget);
+  const budget = $derived(shownBudget());
   const phone = new MediaQuery('max-width: 39.99rem');
   onMount(() => {
     // After signing in again, send what was waiting, then refresh.
@@ -29,7 +30,10 @@
   {#snippet status()}<SaveStatus />{/snippet}
 </PageHeader>
 
-<ScopeSelector onchange={() => void loadBudget()} />
+<div class="flex flex-wrap items-start justify-between gap-x-4">
+  <ScopeSelector onchange={() => void loadBudget()} />
+  <SimToggle />
+</div>
 
 {#if !budget}
   {#if store.loadFailed}
@@ -57,8 +61,8 @@
     {:else}
       <aside
         aria-label={fr.charts.title}
-        class="grid min-w-0 items-start gap-4 sm:max-lg:grid-cols-2 lg:sticky lg:top-4 lg:col-start-2
-          lg:row-start-1 lg:max-h-[calc(100dvh-var(--bar-h)-2rem)] lg:overflow-y-auto"
+        class="grid min-w-0 items-start gap-4 sm:max-lg:grid-cols-2 lg:sticky lg:top-[calc(var(--sim-h,0px)+1rem)] lg:col-start-2
+          lg:row-start-1 lg:max-h-[calc(100dvh-var(--bar-h)-var(--sim-h,0px)-2rem)] lg:overflow-y-auto"
       >
         <Charts {budget} />
       </aside>

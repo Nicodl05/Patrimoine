@@ -166,6 +166,12 @@ test('a CSV budget is previewed, then imported', async ({ page }) => {
   await page.getByLabel(fr.import.file).setInputFiles(CSV.replace('budget_valid', 'budget_errors'));
   await expect(confirm).toBeDisabled();
   await capture(page, 'import-errors');
+
+  // No import while simulating.
+  await page.getByRole('link', { name: fr.nav.budget }).click();
+  await page.getByRole('button', { name: fr.sim.toggle, exact: true }).click();
+  await page.getByRole('link', { name: fr.nav.settings }).click();
+  await expect(page.getByLabel(fr.import.file)).toBeDisabled();
 });
 
 test('members can be renamed and change their own password', async ({ page }) => {

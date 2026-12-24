@@ -6,12 +6,13 @@
   import BoxDetail from '../components/detail/BoxDetail.svelte';
   import PageHeader from '../components/PageHeader.svelte';
   import ScopeSelector from '../components/ScopeSelector.svelte';
+  import SimToggle from '../components/budget/SimToggle.svelte';
   import { colorClass } from '../lib/boxes';
-  import { loadBudget, retry, store } from '../lib/budget.svelte';
+  import { loadBudget, retry, shownBudget, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
   import type { BoxPanel } from '../lib/ui.svelte';
 
-  const budget = $derived(store.budget);
+  const budget = $derived(shownBudget());
   let boxPanel = $state<BoxPanel>(null);
 
   onMount(() => {
@@ -24,7 +25,10 @@
   {#snippet status()}<SaveStatus />{/snippet}
 </PageHeader>
 
-<ScopeSelector onchange={() => void loadBudget()} />
+<div class="flex flex-wrap items-start justify-between gap-x-4">
+  <ScopeSelector onchange={() => void loadBudget()} />
+  <SimToggle />
+</div>
 
 {#if !budget}
   {#if store.loadFailed}
@@ -42,7 +46,7 @@
     <!-- A scrolling strip on narrow screens, a side list on desktop. -->
     <nav
       aria-label={fr.detail.nav}
-      class="sticky top-0 z-10 -mx-4 bg-bg px-4 py-2 sm:-mx-6 sm:px-6 lg:top-4 lg:col-start-2
+      class="sticky top-(--sim-h,0px) z-10 -mx-4 bg-bg px-4 py-2 sm:-mx-6 sm:px-6 lg:top-[calc(var(--sim-h,0px)+1rem)] lg:col-start-2
         lg:row-start-1 lg:m-0 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-0"
     >
       <ul class="flex gap-2 overflow-x-auto p-1 lg:flex-col lg:gap-1 lg:overflow-visible">

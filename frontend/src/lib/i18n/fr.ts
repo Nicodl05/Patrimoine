@@ -117,6 +117,23 @@ export const fr = {
     provision: 'Provision',
     per: { monthly: '/mois', quarterly: '/trimestre', annual: '/an' },
   },
+  sim: {
+    toggle: 'Simuler',
+    banner: 'Simulation : rien n’est enregistré',
+    count: (n: number) =>
+      n === 0 ? 'Aucun changement' : n === 1 ? '1 changement' : `${n} changements`,
+    elsewhere: 'Les autres pages montrent le budget enregistré.',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
+    confirm: 'Abandonner les changements simulés ?',
+    failed: 'Refusé',
+    noAnswer: 'Le serveur ne répond pas.',
+    line: (name: string) => `Ligne « ${name} »`,
+    box: (name: string) => `Box « ${name} »`,
+    order: 'Ordre des box',
+    drop: 'Retirer ce changement',
+    noImport: 'Import désactivé pendant une simulation.',
+  },
   line: {
     title: 'Détails de la ligne',
     box: 'Box',

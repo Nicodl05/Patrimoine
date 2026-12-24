@@ -3,7 +3,7 @@
 Deletions are soft, for undo; old ones are purged at startup.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timedelta
 from typing import Literal, cast
@@ -221,7 +221,7 @@ def _only(index: int | None, pair: rules.Pair) -> rules.Pair:
     return (pair[0], 0) if index == 0 else (0, pair[1])
 
 
-def _snapshot(db: Session, member_id: int | None = None) -> Snapshot:
+def read_snapshot(db: Session, member_id: int | None = None) -> Snapshot:
     """The household budget, or the part of one member.
 
     In the latter case lines keep what was typed (amount, shares of both), while
@@ -307,14 +307,9 @@ def _snapshot(db: Session, member_id: int | None = None) -> Snapshot:
     )
 
 
-def read_snapshot(db: Session) -> Snapshot:
-    """The computed budget inside the caller's transaction."""
-    return _snapshot(db)
-
-
 def snapshot(ctx: AppContext, member_id: int | None = None) -> Snapshot:
     with ctx.db.begin() as db:
-        return _snapshot(db, member_id)
+        return read_snapshot(db, member_id)
 
 
 # Boxes
@@ -355,10 +350,10 @@ def _renumber(boxes: Sequence[Box]) -> None:
         box.position = position
 
 
-def add_box(db: Session, name: str, icon: str, color: str) -> Box:
+def add_box(db: Session, name: str, icon: str, color: str, *, new_id: int | None = None) -> Box:
     """Add an ordinary box with an already validated name."""
     boxes = _live_boxes(db)
-    box = Box(name=name, icon=icon, color=color, position=len(boxes))
+    box = Box(id=new_id, name=name, icon=icon, color=color, position=len(boxes))
     db.add(box)
     at = len(boxes) - 1 if boxes and boxes[-1].special_kind == "saving" else len(boxes)
     boxes.insert(at, box)
@@ -367,63 +362,132 @@ def add_box(db: Session, name: str, icon: str, color: str) -> Box:
     return box
 
 
-def create_box(ctx: AppContext, name: str, icon: str, color: str) -> tuple[int, Snapshot]:
+def new_box(db: Session, name: str, icon: str, color: str, *, new_id: int | None = None) -> Box:
     """Append an ordinary box, before the savings box if that one is last."""
     text = check_text(name, BOX_NAME_MAX, "Le nom de la box", "name")
+    return add_box(db, text, icon, color, new_id=new_id)
+
+
+def edit_box(
+    db: Session, box_id: int, *, name: str | None, icon: str | None, color: str | None
+) -> Box:
+    text = None if name is None else check_text(name, BOX_NAME_MAX, "Le nom de la box", "name")
+    box = _box(db, box_id)
+    box.name = text or box.name
+    box.icon = icon or box.icon
+    box.color = color or box.color
+    db.flush()
+    return box
+
+
+def copy_box(
+    db: Session,
+    box_id: int,
+    *,
+    new_id: int | None = None,
+    line_id: Callable[[int, int], int] | None = None,
+) -> tuple[Box, list[tuple[int, BudgetLine]]]:
+    """Copy an ordinary box and its lines, right after the source.
+
+    `line_id` chooses the id of each copy from the source line id and its rank.
+    Returns the new box and (source line id, copy) pairs.
+    """
+    source = _box(db, box_id)
+    if source.special_kind is not None:
+        raise ConflictError("Cette box particulière ne peut pas être dupliquée")
+    copy = Box(
+        id=new_id,
+        name=source.name[: BOX_NAME_MAX - len(_COPY_SUFFIX)] + _COPY_SUFFIX,
+        icon=source.icon,
+        color=source.color,
+        position=source.position,
+    )
+    boxes = _live_boxes(db)
+    boxes.insert(boxes.index(source) + 1, copy)
+    db.add(copy)
+    _renumber(boxes)
+    db.flush()
+    columns = [
+        column.key
+        for column in BudgetLine.__table__.columns
+        if column.key not in ("id", "box_id", "undo_box_id")
+    ]
+    copies = []
+    for rank, row in enumerate(_live_lines(db, source.id)):
+        line = BudgetLine(box_id=copy.id, **{key: getattr(row, key) for key in columns})
+        if line_id is not None:
+            line.id = line_id(row.id, rank)
+        db.add(line)
+        copies.append((row.id, line))
+    db.flush()
+    return copy, copies
+
+
+def order_boxes(db: Session, box_ids: Sequence[int]) -> None:
+    boxes = {box.id: box for box in _live_boxes(db)}
+    if sorted(box_ids) != sorted(boxes):
+        raise InvalidInputError("L'ordre doit contenir chaque box une seule fois", "box_ids")
+    _renumber([boxes[box_id] for box_id in box_ids])
+    db.flush()
+
+
+def remove_box(
+    db: Session,
+    now: datetime,
+    box_id: int,
+    *,
+    lines: Literal["move", "delete"] | None,
+    target_box_id: int | None,
+) -> Box:
+    """Delete an ordinary box, moving its lines away or deleting them with it."""
+    box = _box(db, box_id)
+    if box.special_kind is not None:
+        raise ConflictError("Cette box particulière ne peut pas être supprimée")
+    rows = _live_lines(db, box.id)
+    if rows and lines is None:
+        raise ConflictError("Cette box contient des lignes : déplacez-les ou supprimez-les")
+    # A new deletion replaces any older undo information for this id.
+    db.execute(update(BudgetLine).where(BudgetLine.undo_box_id == box.id).values(undo_box_id=None))
+    if rows and lines == "move":
+        if target_box_id is None or target_box_id == box.id:
+            raise InvalidInputError("Choisissez une autre box", "target_box_id")
+        target = _box(db, target_box_id)
+        _check_same_nature(box, target)
+        position = _next_position(db, target.id)
+        for offset, row in enumerate(rows):
+            row.box_id, row.position, row.undo_box_id = target.id, position + offset, box.id
+    else:
+        for row in rows:
+            row.deleted_at, row.undo_box_id = now, box.id
+    box.deleted_at = now
+    db.flush()
+    return box
+
+
+def create_box(ctx: AppContext, name: str, icon: str, color: str) -> tuple[int, Snapshot]:
     with ctx.db.begin() as db:
-        box = add_box(db, text, icon, color)
-        return box.id, _snapshot(db)
+        box = new_box(db, name, icon, color)
+        return box.id, read_snapshot(db)
 
 
 def update_box(
     ctx: AppContext, box_id: int, *, name: str | None, icon: str | None, color: str | None
 ) -> tuple[int, Snapshot]:
-    text = None if name is None else check_text(name, BOX_NAME_MAX, "Le nom de la box", "name")
     with ctx.db.begin() as db:
-        box = _box(db, box_id)
-        box.name = text or box.name
-        box.icon = icon or box.icon
-        box.color = color or box.color
-        db.flush()
-        return box.id, _snapshot(db)
+        box = edit_box(db, box_id, name=name, icon=icon, color=color)
+        return box.id, read_snapshot(db)
 
 
 def duplicate_box(ctx: AppContext, box_id: int) -> tuple[int, Snapshot]:
-    """Copy an ordinary box and its lines, right after the source."""
     with ctx.db.begin() as db:
-        source = _box(db, box_id)
-        if source.special_kind is not None:
-            raise ConflictError("Cette box particulière ne peut pas être dupliquée")
-        copy = Box(
-            name=source.name[: BOX_NAME_MAX - len(_COPY_SUFFIX)] + _COPY_SUFFIX,
-            icon=source.icon,
-            color=source.color,
-            position=source.position,
-        )
-        boxes = _live_boxes(db)
-        boxes.insert(boxes.index(source) + 1, copy)
-        db.add(copy)
-        _renumber(boxes)
-        db.flush()
-        columns = [
-            column.key
-            for column in BudgetLine.__table__.columns
-            if column.key not in ("id", "box_id", "undo_box_id")
-        ]
-        for row in _live_lines(db, source.id):
-            db.add(BudgetLine(box_id=copy.id, **{key: getattr(row, key) for key in columns}))
-        db.flush()
-        return copy.id, _snapshot(db)
+        copy, _ = copy_box(db, box_id)
+        return copy.id, read_snapshot(db)
 
 
 def reorder_boxes(ctx: AppContext, box_ids: Sequence[int]) -> tuple[int | None, Snapshot]:
     with ctx.db.begin() as db:
-        boxes = {box.id: box for box in _live_boxes(db)}
-        if sorted(box_ids) != sorted(boxes):
-            raise InvalidInputError("L'ordre doit contenir chaque box une seule fois", "box_ids")
-        _renumber([boxes[box_id] for box_id in box_ids])
-        db.flush()
-        return None, _snapshot(db)
+        order_boxes(db, box_ids)
+        return None, read_snapshot(db)
 
 
 def delete_box(
@@ -433,33 +497,9 @@ def delete_box(
     lines: Literal["move", "delete"] | None,
     target_box_id: int | None,
 ) -> tuple[int, Snapshot]:
-    """Delete an ordinary box, moving its lines away or deleting them with it."""
     with ctx.db.begin() as db:
-        box = _box(db, box_id)
-        if box.special_kind is not None:
-            raise ConflictError("Cette box particulière ne peut pas être supprimée")
-        rows = _live_lines(db, box.id)
-        if rows and lines is None:
-            raise ConflictError("Cette box contient des lignes : déplacez-les ou supprimez-les")
-        # A new deletion replaces any older undo information for this id.
-        db.execute(
-            update(BudgetLine).where(BudgetLine.undo_box_id == box.id).values(undo_box_id=None)
-        )
-        now = ctx.clock()
-        if rows and lines == "move":
-            if target_box_id is None or target_box_id == box.id:
-                raise InvalidInputError("Choisissez une autre box", "target_box_id")
-            target = _box(db, target_box_id)
-            _check_same_nature(box, target)
-            position = _next_position(db, target.id)
-            for offset, row in enumerate(rows):
-                row.box_id, row.position, row.undo_box_id = target.id, position + offset, box.id
-        else:
-            for row in rows:
-                row.deleted_at, row.undo_box_id = now, box.id
-        box.deleted_at = now
-        db.flush()
-        return box.id, _snapshot(db)
+        box = remove_box(db, ctx.clock(), box_id, lines=lines, target_box_id=target_box_id)
+        return box.id, read_snapshot(db)
 
 
 def restore_box(ctx: AppContext, box_id: int) -> tuple[int, Snapshot]:
@@ -477,7 +517,7 @@ def restore_box(ctx: AppContext, box_id: int) -> tuple[int, Snapshot]:
                 .values(box_id=box.id, deleted_at=None, undo_box_id=None)
             )
             db.flush()
-        return box.id, _snapshot(db)
+        return box.id, read_snapshot(db)
 
 
 # Lines
@@ -584,10 +624,10 @@ def _data(row: BudgetLine, members: Sequence[int]) -> LineData:
     )
 
 
-def add_line(db: Session, data: LineData) -> BudgetLine:
+def add_line(db: Session, data: LineData, *, new_id: int | None = None) -> BudgetLine:
     members = _member_ids(db)
     _box(db, data.box_id)
-    row = BudgetLine(position=_next_position(db, data.box_id))
+    row = BudgetLine(id=new_id, position=_next_position(db, data.box_id))
     _apply(row, normalise_line(data, members), members)
     db.add(row)
     return row
@@ -606,31 +646,41 @@ def create_line(ctx: AppContext, data: LineData) -> tuple[int, Snapshot]:
     with ctx.db.begin() as db:
         row = add_line(db, data)
         db.flush()
-        return row.id, _snapshot(db)
+        return row.id, read_snapshot(db)
+
+
+def change_line(db: Session, line_id: int, changes: dict[str, object]) -> BudgetLine:
+    """Apply a partial change; `changes` maps LineData field names to new values."""
+    members = _member_ids(db)
+    row = _line(db, line_id)
+    current = _data(row, members)
+    data = replace(current, **changes)  # type: ignore[arg-type]
+    if data.box_id != current.box_id:
+        _check_same_nature(_box(db, current.box_id), _box(db, data.box_id))
+        row.position = _next_position(db, data.box_id)
+    _apply(row, normalise_line(data, members), members)
+    row.undo_box_id = None
+    db.flush()
+    return row
+
+
+def remove_line(db: Session, now: datetime, line_id: int) -> BudgetLine:
+    row = _line(db, line_id)
+    row.deleted_at, row.undo_box_id = now, None
+    db.flush()
+    return row
 
 
 def update_line(ctx: AppContext, line_id: int, changes: dict[str, object]) -> tuple[int, Snapshot]:
-    """Apply a partial change; `changes` maps LineData field names to new values."""
     with ctx.db.begin() as db:
-        members = _member_ids(db)
-        row = _line(db, line_id)
-        current = _data(row, members)
-        data = replace(current, **changes)  # type: ignore[arg-type]
-        if data.box_id != current.box_id:
-            _check_same_nature(_box(db, current.box_id), _box(db, data.box_id))
-            row.position = _next_position(db, data.box_id)
-        _apply(row, normalise_line(data, members), members)
-        row.undo_box_id = None
-        db.flush()
-        return row.id, _snapshot(db)
+        row = change_line(db, line_id, changes)
+        return row.id, read_snapshot(db)
 
 
 def delete_line(ctx: AppContext, line_id: int) -> tuple[int, Snapshot]:
     with ctx.db.begin() as db:
-        row = _line(db, line_id)
-        row.deleted_at, row.undo_box_id = ctx.clock(), None
-        db.flush()
-        return row.id, _snapshot(db)
+        row = remove_line(db, ctx.clock(), line_id)
+        return row.id, read_snapshot(db)
 
 
 def restore_line(ctx: AppContext, line_id: int) -> tuple[int, Snapshot]:
@@ -645,7 +695,7 @@ def restore_line(ctx: AppContext, line_id: int) -> tuple[int, Snapshot]:
             check_undoable(row.deleted_at, ctx.clock())
             row.deleted_at, row.undo_box_id = None, None
             db.flush()
-        return row.id, _snapshot(db)
+        return row.id, read_snapshot(db)
 
 
 def startup_purge(ctx: AppContext) -> None:
