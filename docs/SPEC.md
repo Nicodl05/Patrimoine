@@ -160,7 +160,7 @@ Alertes, courtes et utiles : reste négatif, reste sous 5 % des revenus.
 - Cliquer sur une part met sa box en avant, et inversement.
 - Aucun regroupement : chaque box garde sa part, et les pourcentages totalisent 100 %.
 
-**Barre toujours visible en bas** : revenus, dépenses, épargne et **Reste** de chacun et du foyer. Rouge si le reste est négatif, orange sous 5 % des revenus, vert sinon.
+**Barre toujours visible en bas** : revenus, dépenses, épargne et **Reste** de chacun et du foyer. Rouge si le reste est négatif, orange sous 150 €, vert à partir de 150 €.
 
 ### 4.3 Détail
 
@@ -183,7 +183,8 @@ La page Budget donne la vue globale, regroupée par box ; Détail présente **ch
 
 **Placements**
 
-- Saisie manuelle, de plusieurs sources : nom, type (assurance-vie, PEA, CTO, SCPI, immobilier, livret, crypto, autre), propriétaire (un membre ou commun), valeur actuelle, versement mensuel, note.
+- Saisie manuelle, de plusieurs sources : nom, type (assurance-vie, PEA, CTO, SCPI, immobilier, Livret A, LDDS, Livret Jeune, autre livret, crypto, autre), propriétaire (un membre ou commun ; le Livret Jeune est toujours personnel), valeur actuelle, versement mensuel, note.
+- Livrets : classés en cash, zone France, par défaut. Un versement ou un retrait (montant ajouté, jamais sous 0 €) met à jour la valeur du jour.
 - Au départ, quatre lignes à 0 € : assurance-vie, PEA, CTO, SCPI.
 - Immobilier : valeur estimée saisie à la main, prix d'achat facultatif. Détails facultatifs : date d'achat, frais de notaire, surface, assurance habitation (assureur, montant mensuel, trimestriel ou annuel, ramené au mois).
 - Crédit : nom, propriétaire (un membre ou commun), capital restant dû, mensualité facultative, note. Détails facultatifs : prêteur, montant emprunté, taux annuel, date de première échéance, durée (480 mois au plus), assurance emprunteur (assureur, montant mensuel). Le capital restant dû est saisi à la main, ou calculé à la demande à partir du montant, du taux, de la date et de la durée (taux fixe, mensualités constantes hors assurance). Aucune ligne de budget n'est créée.

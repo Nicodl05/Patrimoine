@@ -36,6 +36,20 @@ for (const theme of ['light', 'dark'] as const) {
           });
       }
       await page.goto('/invest');
+      await page.getByRole('button', { name: fr.invest.add }).click();
+      await expect(page.getByRole('dialog').getByRole('group').first()).toBeVisible();
+      await shot('addpicker');
+      await page.getByRole('dialog').getByRole('button', { name: 'Livret A' }).click();
+      await shot('addform');
+      await page.goto('/invest');
+      await page.getByTestId('class-cash').click();
+      const topUp = page.getByRole('button', { name: /^Compléter / }).first();
+      await topUp.scrollIntoViewIfNeeded();
+      await shot('passbooks');
+      await topUp.click();
+      await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible();
+      await shot('deposit');
+      await page.goto('/invest');
       await page.getByTestId('class-pea').click();
       await page.getByRole('button', { name: fr.invest.details('PEA Nico') }).click();
       await expect(page.getByRole('dialog')).toBeVisible();

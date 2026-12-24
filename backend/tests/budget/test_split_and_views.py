@@ -160,7 +160,9 @@ def test_member_view_of_the_investments(tab: Browser) -> None:
     pea = post("/api/investments", name="PEA commun", type="pea", value_cents=0)
     for cents in (101, 103, 7):
         post(f"/api/investments/{pea}/lines", kind="cash", name="Cash", cash_cents=cents)
-    post("/api/investments", name="Livret", type="livret", value_cents=333)
+    # Unallocated: a bucket of an odd shared amount can differ by one cent between both views.
+    unallocated: dict[str, Any] = {"zones": {}, "asset_classes": {}}
+    post("/api/investments", name="Livret", type="livret", value_cents=333, **unallocated)
     home = {"type": "real_estate", "value_cents": 1_000_001, "purchase_price_cents": 800_000}
     post("/api/investments", name="Bien", **home)
     post("/api/investments", name="CTO", type="cto", value_cents=500, owner_id=SAM)

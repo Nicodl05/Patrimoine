@@ -12,6 +12,7 @@ Frequency = Literal["monthly", "quarterly", "annual"]
 SplitMode = Literal["equal", "income", "fixed", "percent"]
 BoxKind = Literal["income", "tax", "housing", "saving"]
 Status = Literal["green", "orange", "red"]
+RemainderLevel = Literal["negative", "low", "ok"]
 
 Pair = tuple[int, int]
 
@@ -22,6 +23,8 @@ MONTHS: dict[Frequency, int] = {"monthly": 1, "quarterly": 3, "annual": 12}
 SPENDING_KINDS: frozenset[BoxKind | None] = frozenset({None, "housing"})
 # Orange under 1/20 (5 %) of the income.
 _LOW_REMAINDER_DIVISOR = 20
+# A remainder under this amount (150 euros) is "low", whatever the income.
+LOW_REMAINDER_CENTS = 15_000
 
 
 def nature(kind: BoxKind | None) -> str:
@@ -62,6 +65,7 @@ class Totals:
     savings_cents: int
     remainder_cents: int
     status: Status
+    remainder_level: RemainderLevel
 
 
 @dataclass(frozen=True)
@@ -170,6 +174,15 @@ def status(remainder_cents: int, income_cents: int) -> Status:
     return "green"
 
 
+def remainder_level(remainder_cents: int) -> RemainderLevel:
+    """Level of what is left once all income has paid taxes, spending and savings."""
+    if remainder_cents < 0:
+        return "negative"
+    if remainder_cents < LOW_REMAINDER_CENTS:
+        return "low"
+    return "ok"
+
+
 def _totals(income: int, taxes: int, personal: int, common: int, savings: int) -> Totals:
     remainder = income - taxes - personal - common - savings
     return Totals(
@@ -181,6 +194,7 @@ def _totals(income: int, taxes: int, personal: int, common: int, savings: int) -
         savings_cents=savings,
         remainder_cents=remainder,
         status=status(remainder, income),
+        remainder_level=remainder_level(remainder),
     )
 
 

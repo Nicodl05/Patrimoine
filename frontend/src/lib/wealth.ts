@@ -22,12 +22,19 @@ export const WEALTH_TONES: Record<WealthClass, string> = {
   loan: 'wc-loan',
 };
 
-/** Type of an investment added from the detail of a class. */
-export const typeOfClass = (wealthClass: WealthClass): InvestmentType =>
-  wealthClass === 'cash' ? 'livret' : wealthClass === 'loan' ? 'other' : wealthClass;
+const PASSBOOKS: readonly InvestmentType[] = ['livret_a', 'ldds', 'livret_jeune', 'livret'];
+
+export const isPassbook = (type: InvestmentType): boolean => PASSBOOKS.includes(type);
+
+/** The server refuses these as common. */
+export const isPersonal = (type: InvestmentType): boolean => type === 'livret_jeune';
 
 export const holdsLines = (type: InvestmentType): boolean =>
-  type !== 'livret' && type !== 'real_estate';
+  !isPassbook(type) && type !== 'real_estate';
+
+/** Where the server files each type. */
+export const wealthClassOf = (type: InvestmentType): WealthClass =>
+  isPassbook(type) ? 'cash' : (type as WealthClass);
 
 export const takesImport = (type: InvestmentType): boolean => type === 'pea' || type === 'cto';
 

@@ -4,6 +4,9 @@ import { remove } from './ui.svelte';
 
 export const INVESTMENT_TYPES: readonly InvestmentType[] = [
   'pea',
+  'livret_a',
+  'ldds',
+  'livret_jeune',
   'livret',
   'assurance_vie',
   'cto',
@@ -32,6 +35,9 @@ export const ASSET_CLASSES: readonly AssetClass[] = [
 // The box palette of the charter, reused: a bucket keeps its colour everywhere.
 const TYPE_TONES: Record<InvestmentType, string> = {
   pea: 'c-indigo',
+  livret_a: 'c-green',
+  ldds: 'c-green',
+  livret_jeune: 'c-green',
   livret: 'c-green',
   assurance_vie: 'c-orange',
   cto: 'c-violet',

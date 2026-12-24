@@ -10,7 +10,6 @@
     estate,
     properties,
     loans,
-    onadd,
     onloan,
     onedit,
     oneditloan,
@@ -18,7 +17,6 @@
     estate: Wealth['real_estate'];
     properties: Investment[];
     loans: Loan[];
-    onadd: () => void;
     onloan: () => void;
     onedit: (property: Investment) => void;
     oneditloan: (loan: Loan) => void;
@@ -128,12 +126,7 @@
       {/each}
     </ul>
   {/if}
-  <div class="mt-3 flex flex-wrap items-center gap-2">
-    <button type="button" class="btn-secondary !border-accent text-accent" onclick={onadd}>
-      {fr.wealth.addProperty}
-    </button>
-    {#if !loans.length}
-      <button type="button" class="btn-secondary" onclick={onloan}>{fr.wealth.addLoan}</button>
-    {/if}
-  </div>
+  {#if !loans.length}
+    <button type="button" class="btn-secondary mt-3" onclick={onloan}>{fr.wealth.addLoan}</button>
+  {/if}
 </section>

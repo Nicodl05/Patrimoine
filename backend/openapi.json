@@ -1255,6 +1255,22 @@
         "title": "BudgetOut",
         "type": "object"
       },
+      "DepositWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 100000000000.0,
+            "minimum": -100000000000.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_cents"
+        ],
+        "title": "DepositWrite",
+        "type": "object"
+      },
       "FixedShare": {
         "additionalProperties": false,
         "properties": {
@@ -1685,6 +1701,9 @@
           "type": {
             "enum": [
               "pea",
+              "livret_a",
+              "ldds",
+              "livret_jeune",
               "livret",
               "assurance_vie",
               "cto",
@@ -1872,6 +1891,9 @@
           "type": {
             "enum": [
               "pea",
+              "livret_a",
+              "ldds",
+              "livret_jeune",
               "livret",
               "assurance_vie",
               "cto",
@@ -2066,6 +2088,9 @@
               {
                 "enum": [
                   "pea",
+                  "livret_a",
+                  "ldds",
+                  "livret_jeune",
                   "livret",
                   "assurance_vie",
                   "cto",
@@ -3021,6 +3046,15 @@
             "title": "Remainder Cents",
             "type": "integer"
           },
+          "remainder_level": {
+            "enum": [
+              "negative",
+              "low",
+              "ok"
+            ],
+            "title": "Remainder Level",
+            "type": "string"
+          },
           "savings_cents": {
             "title": "Savings Cents",
             "type": "integer"
@@ -3052,6 +3086,7 @@
           "savings_cents",
           "remainder_cents",
           "status",
+          "remainder_level",
           "member_id"
         ],
         "title": "MemberTotalsOut",
@@ -3915,6 +3950,15 @@
             "title": "Remainder Cents",
             "type": "integer"
           },
+          "remainder_level": {
+            "enum": [
+              "negative",
+              "low",
+              "ok"
+            ],
+            "title": "Remainder Level",
+            "type": "string"
+          },
           "savings_cents": {
             "title": "Savings Cents",
             "type": "integer"
@@ -3945,7 +3989,8 @@
           "spending_cents",
           "savings_cents",
           "remainder_cents",
-          "status"
+          "status",
+          "remainder_level"
         ],
         "title": "TotalsOut",
         "type": "object"
@@ -3963,6 +4008,9 @@
           "type": {
             "enum": [
               "pea",
+              "livret_a",
+              "ldds",
+              "livret_jeune",
               "livret",
               "assurance_vie",
               "cto",
@@ -6275,6 +6323,58 @@
           }
         },
         "summary": "Update Investment",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/{investment_id}/deposits": {
+      "post": {
+        "operationId": "add_deposit_api_investments__investment_id__deposits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Deposit",
         "tags": [
           "investments"
         ]

@@ -134,6 +134,22 @@ def test_status(remainder: int, income: int, expected: str) -> None:
     assert rules.status(remainder, income) == expected
 
 
+@pytest.mark.parametrize(
+    ("remainder", "expected"),
+    [(-1, "negative"), (0, "low"), (14_999, "low"), (15_000, "ok")],
+)
+def test_remainder_level(remainder: int, expected: str) -> None:
+    lines = [
+        line(100_000, kind="income", owner=0),
+        line(20_000, kind="tax", owner=0),
+        line(30_000, kind="saving", owner=0),
+        line(50_000 - remainder, owner=0),
+    ]
+    (first, _), household = rules.totals(lines)
+    assert first.remainder_cents == household.remainder_cents == remainder
+    assert first.remainder_level == household.remainder_level == expected
+
+
 @pytest.mark.parametrize("count", [1, 9, 17, 40])
 def test_pie_has_one_slice_per_box(count: int) -> None:
     boxes = [rules.BoxInfo(i, f"b{i}", "other", "gray") for i in range(1, count + 1)]

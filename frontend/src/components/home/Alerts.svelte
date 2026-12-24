@@ -1,6 +1,7 @@
 <script lang="ts">
   import { inScope, scope } from '../../lib/scope.svelte';
   import { fr } from '../../lib/i18n/fr';
+  import { LEVEL_ICON, LEVEL_TEXT } from '../../lib/remainder';
   import { followLink, PATHS } from '../../lib/router.svelte';
   import type { Budget } from '../../lib/types';
   import Amount from '../Amount.svelte';
@@ -20,7 +21,7 @@
               name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
               totals,
             })),
-        ].filter(({ totals }) => totals.status !== 'green'),
+        ].filter(({ totals }) => totals.remainder_level !== 'ok'),
   );
   const empty = $derived(
     budget.boxes.flatMap((box) => box.lines).filter((line) => line.amount_cents === 0).length,
@@ -30,9 +31,9 @@
 {#if remainders.length || empty}
   <ul class="mt-2 divide-y divide-line">
     {#each remainders as { name, totals } (name)}
-      {const red = $derived(totals.status === 'red')}
-      <li class={['flex gap-2 py-3', red ? 'text-bad' : 'text-warn']}>
-        <Icon name={red ? 'alert' : 'warning'} class="size-5 shrink-0" />
+      {const red = $derived(totals.remainder_level === 'negative')}
+      <li class={['flex gap-2 py-3', LEVEL_TEXT[totals.remainder_level]]}>
+        <Icon name={LEVEL_ICON[totals.remainder_level]} class="size-5 shrink-0" />
         <p class="min-w-0 break-words">
           {#if name === null}
             {red ? fr.home.missing : fr.home.tightHousehold}

@@ -12,6 +12,7 @@ from foyer.domain.holdings import LineKind, PriceSource
 from foyer.domain.investments import AssetClass, InvestmentType, Unassigned, Zone
 from foyer.domain.loans import MAX_RATE_BP, BalanceMode
 from foyer.domain.net_worth import WealthClass
+from foyer.importers.budget_csv import MAX_CENTS
 from foyer.services.broker_import import Status
 
 # Share of an investment in a bucket; the total of an allocation is checked by the service.
@@ -75,6 +76,11 @@ class InvestmentUpdate(_Patch):
     ownership: Ownership | None = None
     # A given object replaces all the details.
     property: PropertyWrite | None = None
+
+
+class DepositWrite(_Request):
+    # Negative for a withdrawal.
+    amount_cents: Annotated[int, Field(strict=True, ge=-MAX_CENTS, le=MAX_CENTS)]
 
 
 class LineCreate(_Request):

@@ -242,6 +242,7 @@ def test_export_needs_the_password_and_is_throttled(world: World, browser: Brows
         "UPDATE investments SET value_cents = 12.5",
         "UPDATE investments SET value_cents = -1",
         "UPDATE investments SET type = 'lottery'",
+        "UPDATE investments SET type = 'livret_jeune'",
         "UPDATE investments SET zones = '{\"mars\": 1}'",
         "UPDATE investments SET asset_classes = '{\"cash\": 20000}'",
         "UPDATE members SET is_active = 7",

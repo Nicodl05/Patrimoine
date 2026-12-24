@@ -3,6 +3,7 @@ export type Frequency = 'monthly' | 'quarterly' | 'annual';
 export type SplitMode = 'equal' | 'income' | 'fixed' | 'percent';
 export type BoxKind = 'income' | 'tax' | 'housing' | 'saving';
 export type Status = 'green' | 'orange' | 'red';
+export type RemainderLevel = 'negative' | 'low' | 'ok';
 
 export interface Member {
   id: number;
@@ -61,6 +62,7 @@ export interface Totals {
   savings_cents: number;
   remainder_cents: number;
   status: Status;
+  remainder_level: RemainderLevel;
 }
 
 export interface Slice {
@@ -156,7 +158,17 @@ export interface ImportResult {
 }
 
 export type InvestmentType =
-  'pea' | 'livret' | 'assurance_vie' | 'cto' | 'scpi' | 'crypto' | 'real_estate' | 'other';
+  | 'pea'
+  | 'livret_a'
+  | 'ldds'
+  | 'livret_jeune'
+  | 'livret'
+  | 'assurance_vie'
+  | 'cto'
+  | 'scpi'
+  | 'crypto'
+  | 'real_estate'
+  | 'other';
 
 export type Zone = 'france' | 'europe_ex_france' | 'usa' | 'asia_pacific' | 'emerging' | 'other';
 export type AssetClass = 'equity' | 'real_estate' | 'bonds' | 'euro_fund' | 'cash' | 'other';

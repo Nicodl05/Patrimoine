@@ -7,7 +7,10 @@
     members,
     lineName,
     onchange,
+    common = true,
   }: {
+    /** False when the item cannot be common. */
+    common?: boolean;
     ownerId: number | null;
     members: Member[];
     lineName: string;
@@ -19,7 +22,7 @@
 
   // One click: common, then each member, then common again.
   function next() {
-    const ids = [null, ...members.map((member) => member.id)];
+    const ids = [...(common ? [null] : []), ...members.map((member) => member.id)];
     onchange(ids[(ids.indexOf(ownerId) + 1) % ids.length] ?? null);
   }
 </script>

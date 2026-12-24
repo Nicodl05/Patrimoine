@@ -37,6 +37,9 @@ ASSET_WEALTH_CLASSES: tuple[WealthClass, ...] = (
     "other",
 )
 _CLASS_OF_TYPE: dict[InvestmentType, WealthClass] = {
+    "livret_a": "cash",
+    "ldds": "cash",
+    "livret_jeune": "cash",
     "livret": "cash",
     "pea": "pea",
     "cto": "cto",

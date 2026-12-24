@@ -58,6 +58,13 @@ def update_investment(
     return _change(investments.update(ctx, investment_id, changes))
 
 
+@router.post("/{investment_id}/deposits")
+def add_deposit(
+    investment_id: int, body: schemas.DepositWrite, ctx: Context
+) -> schemas.PortfolioChange:
+    return _change(investments.deposit(ctx, investment_id, body.amount_cents))
+
+
 @router.delete("/{investment_id}")
 def delete_investment(investment_id: int, ctx: Context) -> schemas.PortfolioChange:
     return _change(investments.soft_delete(ctx, investment_id))

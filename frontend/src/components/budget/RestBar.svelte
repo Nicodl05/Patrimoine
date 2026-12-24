@@ -2,6 +2,7 @@
   import { inScope, scope } from '../../lib/scope.svelte';
   import { isBlank } from '../../lib/boxes';
   import { fr } from '../../lib/i18n/fr';
+  import { LEVEL_ICON, LEVEL_TEXT } from '../../lib/remainder';
   import type { Budget, Totals } from '../../lib/types';
   import Amount from '../Amount.svelte';
   import Icon from '../Icon.svelte';
@@ -30,22 +31,25 @@
 </script>
 
 {#snippet remainder(label: string, name: string, totals: Totals, big: boolean)}
+  {const level = $derived(totals.remainder_level)}
   <div class="min-w-0 text-right">
     <dt class="text-[0.8125rem] break-words text-muted">{label}</dt>
     <dd
       class={[
         'figure flex items-center justify-end gap-1',
         big ? 'text-2xl' : 'text-lg',
-        !blank && { green: 'text-ok', orange: 'text-warn', red: 'text-bad' }[totals.status],
+        !blank && LEVEL_TEXT[level],
       ]}
       data-testid="remainder-{name}"
-      data-status={blank ? 'blank' : totals.status}
+      data-level={blank ? 'blank' : level}
     >
-      {#if !blank && totals.status !== 'green'}
-        <Icon name={totals.status === 'red' ? 'alert' : 'warning'} class="size-4" />
+      {#if !blank && level !== 'ok'}
+        <Icon name={LEVEL_ICON[level]} class="size-4" />
       {/if}
       <Amount cents={totals.remainder_cents} />
-      <span class="sr-only">{blank ? fr.summary.blank : fr.summary.status[totals.status]}</span>
+    </dd>
+    <dd class={['text-xs', blank ? 'text-muted' : LEVEL_TEXT[level]]}>
+      {blank ? fr.summary.blank : fr.summary.level[level]}
     </dd>
   </div>
 {/snippet}
@@ -73,4 +77,7 @@
       true,
     )}
   </dl>
+  {#if !blank}
+    <p class="-mt-1 basis-full text-right text-xs text-muted">{fr.summary.assumption}</p>
+  {/if}
 </section>

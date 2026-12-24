@@ -366,3 +366,14 @@ def test_rejected_line_reorder(tab: Browser) -> None:
     headers = {"X-CSRF-Token": "wrong"}
     assert reorder(tab, food, [second, first], headers=headers).status_code == 403
     assert line_ids(budget(tab), "Alimentation") == [first, second]
+
+
+def test_remainder_level_in_every_view(tab: Browser) -> None:
+    add(tab, "Revenus", 14_999, owner_id=ALEX)
+    for data in (
+        budget(tab),
+        tab.get(f"/api/budget?member={ALEX}").json(),
+        tab.post("/api/budget/simulate", {"operations": []}).json(),
+    ):
+        assert data["household"]["remainder_level"] == "low"
+        assert data["member_totals"][0]["remainder_level"] == "low"

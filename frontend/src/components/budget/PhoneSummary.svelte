@@ -2,6 +2,7 @@
   import { inScope } from '../../lib/scope.svelte';
   import { isBlank } from '../../lib/boxes';
   import { fr } from '../../lib/i18n/fr';
+  import { LEVEL_TEXT } from '../../lib/remainder';
   import type { Budget } from '../../lib/types';
   import { highlight } from '../../lib/ui.svelte';
   import Amount from '../Amount.svelte';
@@ -15,7 +16,8 @@
   let open = $state(false);
   const blank = $derived(isBlank(budget));
   const household = $derived(budget.household);
-  const short = $derived(household.remainder_cents < 0);
+  const short = $derived(household.remainder_level === 'negative');
+  const level = $derived(household.remainder_level);
   const people = $derived(
     budget.member_totals
       .filter((totals) => inScope(totals.member_id))
@@ -42,12 +44,14 @@
         <Amount cents={household.spending_cents} />
       </p>
       {#if !blank}
-        <p class={['text-sm', short ? 'text-bad' : 'text-ok']}>
+        <p class={['text-sm', LEVEL_TEXT[level]]} data-testid="phone-rest" data-level={level}>
           {short ? fr.summary.youLack : fr.summary.youHave}
           <span class="whitespace-nowrap">
             <Amount cents={Math.abs(household.remainder_cents)} />
           </span>
+          <span class="block">{fr.summary.level[level]}</span>
         </p>
+        <p class="text-xs text-muted">{fr.summary.assumption}</p>
       {/if}
     </div>
   </div>
@@ -67,15 +71,9 @@
         {#each people as person (person.totals.member_id)}
           <div class="flex justify-between gap-3 border-t border-line py-2">
             <dt class="min-w-0 break-words text-muted">{fr.summary.remainderOf(person.name)}</dt>
-            <dd
-              class={[
-                'whitespace-nowrap',
-                !blank &&
-                  { green: 'text-ok', orange: 'text-warn', red: 'text-bad' }[person.totals.status],
-              ]}
-            >
+            <dd class={['text-right', !blank && LEVEL_TEXT[person.totals.remainder_level]]}>
               <Amount cents={person.totals.remainder_cents} />
-              {blank ? '' : `· ${fr.summary.status[person.totals.status]}`}
+              {blank ? '' : `· ${fr.summary.level[person.totals.remainder_level]}`}
             </dd>
           </div>
         {/each}

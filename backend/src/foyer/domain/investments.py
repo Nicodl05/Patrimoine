@@ -12,10 +12,24 @@ from foyer.domain.budget import share_bp
 from foyer.domain.member_view import HALF_BP, first_parts
 
 InvestmentType = Literal[
-    "pea", "livret", "assurance_vie", "cto", "scpi", "crypto", "real_estate", "other"
+    "pea",
+    "livret_a",
+    "ldds",
+    "livret_jeune",
+    "livret",  # any other passbook
+    "assurance_vie",
+    "cto",
+    "scpi",
+    "crypto",
+    "real_estate",
+    "other",
 ]
 # Display order of the breakdown by type.
 TYPES: tuple[InvestmentType, ...] = get_args(InvestmentType)
+# Savings accounts: cash, without holding lines.
+PASSBOOK_TYPES: tuple[InvestmentType, ...] = ("livret_a", "ldds", "livret_jeune", "livret")
+# Types that cannot be common.
+PERSONAL_TYPES: tuple[InvestmentType, ...] = ("livret_jeune",)
 
 # Optional allocations of an investment, typed by hand, in basis points.
 Zone = Literal["france", "europe_ex_france", "usa", "asia_pacific", "emerging", "other"]

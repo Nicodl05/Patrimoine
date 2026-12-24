@@ -13,6 +13,7 @@
   import { isBlank } from '../lib/boxes';
   import { loadBudget, loadPortfolio, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
+  import { LEVEL_ICON, LEVEL_TEXT } from '../lib/remainder';
   import { followLink, navigate, PATHS } from '../lib/router.svelte';
   import { scope } from '../lib/scope.svelte';
   import { session } from '../lib/session.svelte';
@@ -21,7 +22,7 @@
   const budget = $derived(store.budget);
   const blank = $derived(budget !== null && isBlank(budget));
   const household = $derived(budget?.household);
-  const short = $derived((household?.remainder_cents ?? 0) < 0);
+  const short = $derived(household?.remainder_level === 'negative');
   const people = $derived(
     budget?.member_totals.map((totals) => ({
       ...totals,
@@ -85,19 +86,37 @@
           </span>
         </p>
       {:else}
-        <p class="figure mt-1 text-[2rem] sm:text-[3.5rem]">
+        <p
+          class={[
+            'figure mt-1 text-[2rem] sm:text-[3.5rem]',
+            !blank && LEVEL_TEXT[household.remainder_level],
+          ]}
+        >
           <Amount cents={blank ? null : household.remainder_cents} />
         </p>
+      {/if}
+      {#if !blank}
+        {const level = $derived(household.remainder_level)}
+        <p
+          class={['mt-1 flex items-center gap-2 text-sm font-semibold', LEVEL_TEXT[level]]}
+          data-testid="home-level"
+          data-level={level}
+        >
+          <Icon name={LEVEL_ICON[level]} class="size-4 shrink-0" />{fr.summary.level[level]}
+        </p>
+        <p class="text-xs text-muted">{fr.summary.assumption}</p>
       {/if}
       <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-2">
         {#each scope.member === null ? people : [] as person (person.member_id)}
           <div class="min-w-0">
             <dt class="text-sm break-words text-muted">{person.name}</dt>
-            <dd class={['figure text-xl', person.remainder_cents < 0 && 'text-bad']}>
+            <dd class={['figure text-xl', !blank && LEVEL_TEXT[person.remainder_level]]}>
               <Amount cents={blank ? null : person.remainder_cents} />
             </dd>
-            {#if person.remainder_cents < 0}
-              <dd class="sr-only">{fr.home.negative(person.name)}</dd>
+            {#if !blank}
+              <dd class={['text-xs', LEVEL_TEXT[person.remainder_level]]}>
+                {fr.summary.level[person.remainder_level]}
+              </dd>
             {/if}
           </div>
         {/each}

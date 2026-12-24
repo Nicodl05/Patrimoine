@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { add as words } from '../src/lib/i18n/add';
+import { fiche } from '../src/lib/i18n/fiche';
 import { fr } from '../src/lib/i18n/fr';
 
 // A real (non-demo) household on a throwaway database, from first launch on.
@@ -95,7 +97,7 @@ test('the all-zero budget is consistent everywhere', async ({ page }) => {
   await expect(page.getByText(fr.charts.largest)).toHaveCount(0);
   for (const name of [ALEX.name, SAM.name, fr.summary.household]) {
     const remainder = page.getByTestId(`remainder-${name}`);
-    await expect(remainder).toHaveAttribute('data-status', 'blank');
+    await expect(remainder).toHaveAttribute('data-level', 'blank');
     await expect(remainder).toContainText(/^\s*0\s€/);
   }
   for (const total of await page.getByTestId('box-total').all())
@@ -313,17 +315,17 @@ test('investments are added, edited and deleted, the map and charts follow', asy
   const sheet = page.getByRole('dialog');
   const add = async (name: string, value: string, monthly: string, type: string, owner: string) => {
     await page.getByRole('button', { name: fr.invest.add }).click();
+    await sheet.getByRole('button', { name: type, exact: true }).click();
     await expect(sheet.getByLabel(fr.invest.name)).toBeFocused();
     await sheet.getByLabel(fr.invest.name).fill(name);
-    await sheet.getByLabel(fr.invest.value).fill(value);
+    await sheet.getByLabel(type === 'PEA' ? fr.invest.value : words.balance).fill(value);
     await sheet.getByLabel(fr.invest.monthly).fill(monthly);
-    await sheet.getByRole('radio', { name: type, exact: true }).check();
     await sheet.getByRole('radio', { name: owner }).check();
     await sheet.getByRole('button', { name: fr.invest.add }).click();
     await expect(sheet).toBeHidden();
   };
   await add('PEA test', '1000', '100', fr.invest.types.pea, ALEXIS.name);
-  await add('Livret test', '500', '', fr.invest.types.livret, fr.budget.common);
+  await add('Livret test', '500', '', 'Autre livret', fr.budget.common);
 
   const total = page.getByTestId('invest-total');
   const now = page.getByTestId('evolution-bar').last();
@@ -336,6 +338,9 @@ test('investments are added, edited and deleted, the map and charts follow', asy
   await expect(page.getByTestId('invest-monthly')).toContainText(/100\s€/);
   // The common one counts half for each.
   await expect(page.getByTestId('invest-member')).toContainText([/1\s?250\s€/, /250\s€/]);
+
+  // The class of the last addition is shown.
+  await page.getByTestId('class-pea').click();
 
   // Escape cancels, Enter saves.
   const value = fr.invest.editValue('PEA test');
@@ -433,6 +438,32 @@ test('investments are added, edited and deleted, the map and charts follow', asy
   ).toContainText(/1\s?680\s€/);
   await capture(page, 'invest-allocated');
 
+  // A passbook is topped up and drawn on; the server computes the balance.
+  await page.getByTestId('class-cash').click();
+  const topUp = async (amount: string, direction: string) => {
+    await page.getByRole('button', { name: fr.wealth.topUpOf('Livret test') }).click();
+    await sheet.getByRole('radio', { name: direction }).check();
+    await sheet.getByLabel(words.amount).fill(amount);
+    await sheet.getByRole('button', { name: words.submit }).click();
+  };
+  await topUp('200', words.deposit);
+  await expect(sheet).toBeHidden();
+  await expectTotal(280_000);
+  await topUp('9999', words.withdraw);
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await sheet.getByRole('button', { name: fr.close }).click();
+  await topUp('200', words.withdraw);
+  await expect(sheet).toBeHidden();
+  await expectTotal(260_000);
+
+  // A youth passbook is never common.
+  await page.getByRole('button', { name: fr.invest.add }).click();
+  await sheet.getByRole('button', { name: fr.invest.types.livret_jeune }).click();
+  await expect(sheet.getByRole('radio', { name: fr.budget.common })).toHaveCount(0);
+  await expect(sheet.getByRole('radio', { name: ALEXIS.name })).toBeChecked();
+  await sheet.getByRole('button', { name: fr.close }).click();
+  await page.getByTestId('class-pea').click();
+
   // Delete, undo, delete again.
   const remove = page.getByRole('button', { name: fr.invest.remove('PEA test') });
   await remove.click();
@@ -471,11 +502,18 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await expect(page.getByTestId('class-real_estate')).toHaveCount(0);
   const estate = page.getByTestId('real-estate');
   await expect(estate).toContainText(fr.wealth.noProperty);
-  await estate.getByRole('button', { name: fr.wealth.addProperty }).click();
+  const pick = async (choice: string) => {
+    await page.getByRole('button', { name: fr.invest.add }).click();
+    await sheet.getByRole('button', { name: choice, exact: true }).click();
+  };
+  await pick('Appartement');
   await sheet.getByLabel(fr.invest.name).fill('Appartement fictif');
   await sheet.getByLabel(fr.invest.value).fill('265000');
   await sheet.getByLabel(fr.wealth.purchasePrice).fill('240000');
-  await save(fr.invest.add);
+  await sheet.getByRole('button', { name: fr.invest.add, exact: true }).click();
+  // The property sheet follows.
+  await expect(sheet.getByLabel(fiche.name)).toHaveValue('Appartement fictif');
+  await sheet.getByRole('button', { name: fr.close }).click();
   await page.getByTestId('class-real_estate').click();
   await expect(detail).toContainText(/240\s?000\s€/);
   await expect(page.getByTestId('estate-equity')).toContainText(/265\s?000\s€/);
@@ -498,8 +536,7 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await expect(page.getByTestId('estate-equity')).toContainText(/53\s?000\s€/);
 
   // A line typed by hand replaces the value of the envelope, after a confirmation.
-  await page.getByTestId('class-pea').click();
-  await detail.getByRole('button', { name: fr.invest.add }).click();
+  await pick('PEA');
   await sheet.getByLabel(fr.invest.name).fill('PEA fictif');
   await sheet.getByLabel(fr.invest.value).fill('10');
   await save(fr.invest.add);

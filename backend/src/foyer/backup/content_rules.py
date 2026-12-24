@@ -145,6 +145,9 @@ def check(connection: sqlite3.Connection) -> None:
     ).fetchone()
     if incomplete:
         raise BackupError("unacceptable value in loans.balance_mode")
+    common = connection.execute("SELECT type FROM investments WHERE owner_id IS NULL").fetchall()
+    if any(kind in investments.PERSONAL_TYPES for (kind,) in common):
+        raise BackupError("unacceptable value in investments.owner_id")
     for name in ("investments", "loans"):
         personal = connection.execute(
             f"SELECT 1 FROM {name}"  # noqa: S608  # constants

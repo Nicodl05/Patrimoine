@@ -2,13 +2,14 @@
   import { onMount } from 'svelte';
   import Amount from '../components/Amount.svelte';
   import type BrokerImport from '../components/wealth/BrokerImport.svelte';
+  import type AddInvestment from '../components/invest/AddInvestment.svelte';
+  import type Deposit from '../components/invest/Deposit.svelte';
   import type PropertySheet from '../components/invest/PropertySheet.svelte';
   import BottomSheet from '../components/BottomSheet.svelte';
   import UndoToast from '../components/budget/UndoToast.svelte';
   import Donut from '../components/charts/Donut.svelte';
   import Evolution from '../components/invest/Evolution.svelte';
   import InvestmentSheet from '../components/invest/InvestmentSheet.svelte';
-  import NewInvestment from '../components/invest/NewInvestment.svelte';
   import ClassDetail from '../components/wealth/ClassDetail.svelte';
   import ClassList from '../components/wealth/ClassList.svelte';
   import LineForm from '../components/wealth/LineForm.svelte';
@@ -34,10 +35,23 @@
     WealthClass,
   } from '../lib/types';
   import { view } from '../lib/ui.svelte';
-  import { isListed, typeOfClass } from '../lib/wealth';
+  import { isListed, wealthClassOf } from '../lib/wealth';
 
   const portfolio = $derived(store.portfolio);
-  let adding = $state<'holding' | 'property' | null>(null);
+  let adding = $state(false);
+  let addPanel = $state<Promise<typeof AddInvestment> | null>(null);
+  function openAdd() {
+    addPanel ??= import('../components/invest/AddInvestment.svelte').then(
+      (module) => module.default,
+    );
+    adding = true;
+  }
+  let depositOf = $state<number | null>(null);
+  let depositPanel = $state<Promise<typeof Deposit> | null>(null);
+  function openDeposit(id: number) {
+    depositPanel ??= import('../components/invest/Deposit.svelte').then((module) => module.default);
+    depositOf = id;
+  }
   let detailsOf = $state<number | null>(null);
   const detailed = $derived(portfolio?.investments.find((item) => item.id === detailsOf));
   let sheetOf = $state<number | null>(null);
@@ -66,6 +80,7 @@
     portfolio?.investments.find((item) => item.id === id);
   const lineHolder = $derived(byId(lineOf?.investment));
   const editedLine = $derived(lineHolder?.lines.find((line) => line.id === lineOf?.line) ?? null);
+  const depositHolder = $derived(byId(depositOf));
   const importHolder = $derived(byId(importInto));
   const editedLoan = $derived(portfolio?.loans.find((loan) => loan.id === loanOf) ?? null);
 
@@ -76,9 +91,6 @@
   const selected = $derived<WealthClass>(
     (portfolio?.wealth.classes.find((item) => item.wealth_class === chosen) ?? listed[0])
       ?.wealth_class ?? 'cash',
-  );
-  const initialType = $derived<InvestmentType>(
-    adding === 'property' ? 'real_estate' : typeOfClass(selected === 'loan' ? 'cash' : selected),
   );
   function pick(wealthClass: WealthClass) {
     chosen = wealthClass;
@@ -164,6 +176,12 @@
 
 <ScopeSelector onchange={() => void loadPortfolio()} />
 
+{#if portfolio}
+  <button type="button" class="btn-primary mb-4 max-sm:w-full" onclick={openAdd}>
+    {fr.invest.add}
+  </button>
+{/if}
+
 {#if !portfolio}
   {#if store.portfolioFailed}
     <div class="card" role="alert">
@@ -207,7 +225,9 @@
   <ClassDetail
     {portfolio}
     {selected}
-    onadd={() => (adding = 'holding')}
+    ondeposit={(investment: Investment) => {
+      openDeposit(investment.id);
+    }}
     ondetails={(investment: Investment) => (detailsOf = investment.id)}
     online={(investment: Investment, line: HoldingLine | null) =>
       (lineOf = { investment: investment.id, line: line?.id ?? null })}
@@ -221,7 +241,6 @@
     estate={wealth.real_estate}
     properties={portfolio.investments.filter((item) => item.type === 'real_estate')}
     loans={portfolio.loans}
-    onadd={() => (adding = 'property')}
     onloan={() => (loanOf = 'new')}
     onedit={(property: Investment) => {
       openSheet(property.id);
@@ -297,12 +316,40 @@
 
 <UndoToast />
 
+<BottomSheet bind:open={adding} title={fr.invest.newTitle}>
+  {#if adding && portfolio && addPanel}
+    {#await addPanel}
+      <p class="text-muted" role="status">{fr.login.loading}</p>
+    {:then Panel}
+      <Panel
+        members={portfolio.members}
+        oncreated={(id: number | null, choice: { type: InvestmentType }) => {
+          adding = false;
+          // Show what was added: its class, and the sheet of a property.
+          pick(wealthClassOf(choice.type));
+          if (id !== null && choice.type === 'real_estate') openSheet(id);
+        }}
+      />
+    {:catch}
+      <p class="text-bad" role="alert">{fr.invest.loadFailed}</p>
+    {/await}
+  {/if}
+</BottomSheet>
+
 <BottomSheet
-  bind:open={() => adding !== null, (open) => !open && (adding = null)}
-  title={adding === 'property' ? fr.wealth.addProperty : fr.invest.newTitle}
+  bind:open={() => depositHolder !== undefined, (open) => !open && (depositOf = null)}
+  title={depositHolder ? fr.wealth.topUpOf(depositHolder.name) : ''}
 >
-  {#if adding && portfolio}
-    <NewInvestment members={portfolio.members} {initialType} onclose={() => (adding = null)} />
+  {#if depositHolder && depositPanel}
+    {#await depositPanel}
+      <p class="text-muted" role="status">{fr.login.loading}</p>
+    {:then Panel}
+      {#key depositHolder.id}
+        <Panel investment={depositHolder} onclose={() => (depositOf = null)} />
+      {/key}
+    {:catch}
+      <p class="text-bad" role="alert">{fr.invest.loadFailed}</p>
+    {/await}
   {/if}
 </BottomSheet>
 

@@ -10,7 +10,7 @@
   let {
     portfolio,
     selected,
-    onadd,
+    ondeposit,
     ondetails,
     online,
     onimport,
@@ -18,7 +18,7 @@
   }: {
     portfolio: Portfolio;
     selected: WealthClass;
-    onadd: () => void;
+    ondeposit: (investment: Investment) => void;
     ondetails: (investment: Investment) => void;
     online: (investment: Investment, line: HoldingLine | null) => void;
     onimport: (investment: Investment) => void;
@@ -100,26 +100,24 @@
           onimport={() => {
             onimport(investment);
           }}
+          ondeposit={() => {
+            ondeposit(investment);
+          }}
         />
       {/each}
     {/if}
   </ul>
-  <div class="mt-3 flex flex-wrap items-center gap-3">
-    {#if loan}
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={() => {
-          onloan(null);
-        }}
-      >
-        {fr.wealth.addLoan}
-      </button>
-    {:else}
-      <button type="button" class="btn-primary" onclick={onadd}>{fr.invest.add}</button>
-      {#if session.demo && investments.some((item) => takesImport(item.type))}
-        <p class="text-sm text-muted">{fr.wealth.importDemo}</p>
-      {/if}
-    {/if}
-  </div>
+  {#if loan}
+    <button
+      type="button"
+      class="btn-primary mt-3"
+      onclick={() => {
+        onloan(null);
+      }}
+    >
+      {fr.wealth.addLoan}
+    </button>
+  {:else if session.demo && investments.some((item) => takesImport(item.type))}
+    <p class="mt-3 text-sm text-muted">{fr.wealth.importDemo}</p>
+  {/if}
 </section>

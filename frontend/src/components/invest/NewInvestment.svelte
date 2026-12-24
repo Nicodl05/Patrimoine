@@ -2,25 +2,34 @@
   import { tick } from 'svelte';
   import { parseAmount } from '../../lib/amount';
   import { write } from '../../lib/budget.svelte';
+  import { add, type Choice } from '../../lib/i18n/add';
   import { fr } from '../../lib/i18n/fr';
-  import type { InvestmentType, Member, PercentShare } from '../../lib/types';
+  import { scope } from '../../lib/scope.svelte';
+  import type { Member, PercentShare } from '../../lib/types';
+  import { isPassbook, isPersonal } from '../../lib/wealth';
   import SaveStatus from '../budget/SaveStatus.svelte';
   import Quota from './Quota.svelte';
   import TypeAndOwner from './TypeAndOwner.svelte';
 
   let {
     members,
+    choice,
     onclose,
-    initialType = 'livret',
-  }: { members: Member[]; onclose: () => void; initialType?: InvestmentType } = $props();
+  }: { members: Member[]; choice: Choice; onclose: (id: number | null) => void } = $props();
 
-  let name = $state('');
+  // The form is made anew for each choice.
+  const { type, name: prefill } = (() => choice)();
+  const passbook = isPassbook(type);
+
+  let name = $state(prefill);
   let value = $state('');
   let monthly = $state('');
   let note = $state('');
-  let type = $state<InvestmentType>((() => initialType)());
   let purchase = $state('');
-  let ownerId = $state<number | null>(null);
+  // A personal passbook starts with the member on screen, or the first one.
+  let ownerId = $state<number | null>(
+    isPersonal(type) ? (scope.member ?? (() => members)()[0]?.id ?? null) : null,
+  );
   let ownership = $state<PercentShare[] | null>(null);
   let error = $state('');
   let busy = $state(false);
@@ -28,7 +37,7 @@
 
   // The dialog focuses its close button first: move on to the name.
   $effect(() => {
-    if (nameInput) void tick().then(() => nameInput?.focus());
+    if (nameInput) void tick().then(() => nameInput?.select());
   });
 
   async function submit(event: SubmitEvent) {
@@ -58,7 +67,7 @@
         ...(ownerId === null && ownership ? { ownership } : {}),
       });
       busy = false;
-      if (result.ok) onclose();
+      if (result.ok) onclose(result.id);
       else error = result.message;
     }
   }
@@ -76,9 +85,9 @@
       autocomplete="off"
     />
   </label>
-  <div class="grid grid-cols-2 gap-2">
+  <div class={['grid gap-2', type !== 'real_estate' && 'grid-cols-2']}>
     <label class="grid content-end gap-1 text-sm text-muted">
-      {fr.invest.value}
+      {passbook ? add.balance : fr.invest.value}
       <input
         class="field text-right"
         bind:value
@@ -87,25 +96,21 @@
         autocomplete="off"
       />
     </label>
-    <label class="grid content-end gap-1 text-sm text-muted">
-      {fr.invest.monthly}
-      <input
-        class="field text-right"
-        bind:value={monthly}
-        inputmode="decimal"
-        maxlength="20"
-        placeholder="0"
-        autocomplete="off"
-      />
-    </label>
+    {#if type !== 'real_estate'}
+      <label class="grid content-end gap-1 text-sm text-muted">
+        {fr.invest.monthly}
+        <input
+          class="field text-right"
+          bind:value={monthly}
+          inputmode="decimal"
+          maxlength="20"
+          placeholder="0"
+          autocomplete="off"
+        />
+      </label>
+    {/if}
   </div>
-  <TypeAndOwner
-    {members}
-    {type}
-    {ownerId}
-    ontype={(next: InvestmentType) => (type = next)}
-    onowner={(next: number | null) => (ownerId = next)}
-  />
+  <TypeAndOwner {members} {type} {ownerId} onowner={(next: number | null) => (ownerId = next)} />
   {#if ownerId === null && members.length === 2}
     <Quota
       {members}

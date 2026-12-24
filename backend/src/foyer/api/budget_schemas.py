@@ -8,7 +8,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from foyer.domain.budget import BoxKind, Frequency, SplitMode, Status
+from foyer.domain.budget import BoxKind, Frequency, RemainderLevel, SplitMode, Status
 from foyer.importers.budget_csv import LineType
 
 MAX_CENTS = 100_000_000_000
@@ -251,6 +251,7 @@ class TotalsOut(_Out):
     savings_cents: int
     remainder_cents: int
     status: Status
+    remainder_level: RemainderLevel
 
 
 class MemberTotalsOut(TotalsOut):

@@ -5,7 +5,7 @@
   import { isHalved } from '../../lib/scope.svelte';
   import { session } from '../../lib/session.svelte';
   import type { HoldingLine, Investment, InvestmentPatch, Member } from '../../lib/types';
-  import { holdsLines, quotaHint, takesImport } from '../../lib/wealth';
+  import { holdsLines, isPassbook, isPersonal, quotaHint, takesImport } from '../../lib/wealth';
   import Amount from '../Amount.svelte';
   import OwnerTag from '../budget/OwnerTag.svelte';
   import Icon from '../Icon.svelte';
@@ -19,12 +19,14 @@
     ondetails,
     online,
     onimport,
+    ondeposit,
   }: {
     investment: Investment;
     members: Member[];
     ondetails: () => void;
     online: (line: HoldingLine | null) => void;
     onimport: () => void;
+    ondeposit: () => void;
   } = $props();
 
   // What is still waiting to be saved stays on screen.
@@ -103,6 +105,7 @@
         ownerId={shown.owner_id}
         {members}
         lineName={shown.name}
+        common={!isPersonal(shown.type)}
         onchange={(owner_id: number | null) => void send({ owner_id })}
       />
       {#if quota}<span data-testid="quota-hint">{fr.invest.quotaHint(quota)}</span>{/if}
@@ -139,6 +142,18 @@
           />
         {/each}
       </ul>
+    {/if}
+    {#if isPassbook(shown.type) && !investment.lines.length}
+      <div class="pt-2">
+        <button
+          type="button"
+          class="btn-secondary text-sm"
+          aria-label={fr.wealth.topUpOf(shown.name)}
+          onclick={ondeposit}
+        >
+          {fr.wealth.topUp}
+        </button>
+      </div>
     {/if}
     {#if holdsLines(shown.type)}
       <div class="flex flex-wrap gap-2 pt-2">

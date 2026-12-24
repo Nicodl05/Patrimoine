@@ -3,6 +3,7 @@
   import { area, curveBumpX } from 'd3-shape';
   import { colorClass } from '../../lib/boxes';
   import { fr } from '../../lib/i18n/fr';
+  import { LEVEL_FILL } from '../../lib/remainder';
   import { amountText } from '../../lib/money.svelte';
   import type { Budget } from '../../lib/types';
 
@@ -71,7 +72,7 @@
             key: 'rest',
             name: fr.home.remainder,
             cents: household.remainder_cents,
-            color: 'c-ok',
+            color: LEVEL_FILL[household.remainder_level],
           },
         ]
       : []),

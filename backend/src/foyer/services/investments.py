@@ -30,7 +30,7 @@ from foyer.domain import investments as rules
 from foyer.domain import loans as loan_rules
 from foyer.domain.budget import Frequency, monthly_cents, share_bp
 from foyer.domain.member_view import HALF_BP, Part, Share, first_part, first_parts
-from foyer.importers.budget_csv import ODD_SPACES
+from foyer.importers.budget_csv import MAX_CENTS, ODD_SPACES
 from foyer.services.budget import UNDO_RETENTION, MemberView, check_text, check_undoable
 from foyer.services.context import AppContext
 from foyer.services.errors import ConflictError, InvalidInputError, NotFoundError
@@ -42,7 +42,7 @@ NOTE_MAX = 500
 FIRST_DATE = date(2000, 1, 1)
 # Days of the history are those of the household, not UTC ones.
 TIMEZONE = ZoneInfo("Europe/Paris")
-TYPES_WITHOUT_LINES = ("livret", "real_estate")
+TYPES_WITHOUT_LINES = (*rules.PASSBOOK_TYPES, "real_estate")
 
 
 @dataclass(frozen=True)
@@ -843,6 +843,14 @@ def _normalise_property(details: PropertyData, day: date) -> PropertyData:
     )
 
 
+def _default_asset_classes(kind: rules.InvestmentType) -> dict[rules.AssetClass, int]:
+    if kind in ("scpi", "real_estate"):
+        return {"real_estate": rules.FULL_BP}
+    if kind in rules.PASSBOOK_TYPES:
+        return {"cash": rules.FULL_BP}
+    return {}
+
+
 def _normalise(db: Session, data: InvestmentData, day: date) -> InvestmentData:
     name = check_text(data.name, NAME_MAX, "Le nom du placement", "name")
     note = data.note.translate(ODD_SPACES).strip()
@@ -850,17 +858,21 @@ def _normalise(db: Session, data: InvestmentData, day: date) -> InvestmentData:
         raise InvalidInputError(f"La note est limitée à {NOTE_MAX} caractères", "note")
     if data.owner_id is not None and db.get(Member, data.owner_id) is None:
         raise InvalidInputError("Ce membre n'existe pas", "owner_id")
+    if data.owner_id is None and data.type in rules.PERSONAL_TYPES:
+        raise InvalidInputError("Un Livret Jeune appartient à un seul membre", "owner_id")
     check_ownership(db, data.owner_id, data.ownership)
+    zones = data.zones
+    if zones is None:
+        zones = {"france": rules.FULL_BP} if data.type in rules.PASSBOOK_TYPES else {}
     asset_classes = data.asset_classes
     if asset_classes is None:
-        property_like = data.type in ("scpi", "real_estate")
-        asset_classes = {"real_estate": rules.FULL_BP} if property_like else {}
+        asset_classes = _default_asset_classes(data.type)
     return replace(
         data,
         name=name,
         note=note,
         purchase_price_cents=data.purchase_price_cents if data.type == "real_estate" else None,
-        zones=_allocation(data.zones or {}, "zones"),
+        zones=_allocation(zones, "zones"),
         asset_classes=_allocation(asset_classes, "asset_classes"),
         property=None
         if data.type != "real_estate" or data.property is None
@@ -946,6 +958,22 @@ def update(
         db.flush()
         if row.value_cents != previous:
             record(db, row.id, today(ctx), row.value_cents)
+        return row.id, read_portfolio(db, today(ctx))
+
+
+def deposit(ctx: AppContext, investment_id: int, amount_cents: int) -> tuple[int, Portfolio]:
+    """Add money, or withdraw it with a negative amount, into today's snapshot."""
+    with ctx.db.begin() as db:
+        row = get_investment(db, investment_id)
+        if live_lines(db, row.id):
+            raise InvalidInputError("La valeur vient des lignes : modifiez-les", "amount_cents")
+        value = row.value_cents + amount_cents
+        if value < 0:
+            raise InvalidInputError("Le retrait dépasse la valeur disponible", "amount_cents")
+        if value > MAX_CENTS:
+            raise InvalidInputError("Montant trop élevé", "amount_cents")
+        row.value_cents = value
+        record(db, row.id, today(ctx), value)
         return row.id, read_portfolio(db, today(ctx))
 
 

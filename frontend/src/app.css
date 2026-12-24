@@ -109,7 +109,7 @@
   }
 
   html:has(.rest-bar) {
-    --bar-h: 7rem;
+    --bar-h: 8.5rem;
   }
 
   html {
@@ -231,6 +231,14 @@
 
   .c-ok {
     --c: var(--ok);
+  }
+
+  .c-warn {
+    --c: var(--warn);
+  }
+
+  .c-bad {
+    --c: var(--bad);
   }
 
   .c-muted {
