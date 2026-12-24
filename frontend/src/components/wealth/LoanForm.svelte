@@ -3,8 +3,9 @@
   import { write } from '../../lib/budget.svelte';
   import { amountInput } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
-  import type { Loan, Member } from '../../lib/types';
+  import type { Loan, Member, PercentShare } from '../../lib/types';
   import { removeLoan } from '../../lib/wealth';
+  import Quota from '../invest/Quota.svelte';
   import SaveStatus from '../budget/SaveStatus.svelte';
   import Icon from '../Icon.svelte';
 
@@ -25,6 +26,8 @@
   let payment = $state(initial.payment);
   let ownerId = $state<number | null>(initial.owner);
   let note = $state(initial.note);
+  // Untouched, the split is not sent: the server keeps what it has.
+  let ownership = $state<PercentShare[] | null | undefined>(undefined);
   let error = $state('');
   let busy = $state(false);
 
@@ -49,6 +52,7 @@
         monthly_payment_cents,
         owner_id: ownerId,
         note: note.trim(),
+        ...(ownerId === null && ownership !== undefined ? { ownership } : {}),
       };
       const result = loan
         ? await write('PATCH', `/api/loans/${loan.id}`, body)
@@ -105,6 +109,14 @@
       {/each}
     </div>
   </fieldset>
+  {#if ownerId === null && members.length === 2}
+    <Quota
+      {members}
+      value={ownership === undefined ? (loan?.ownership ?? null) : ownership}
+      effective={ownership === undefined ? (loan?.effective_ownership ?? undefined) : undefined}
+      onchange={(next: PercentShare[] | null) => (ownership = next)}
+    />
+  {/if}
   <label class="grid gap-1 text-sm text-muted">
     {fr.invest.note}
     <textarea class="field py-2" rows="2" maxlength="500" bind:value={note}></textarea>

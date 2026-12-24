@@ -69,7 +69,9 @@
     const name = fr.wealth.classes[item.wealth_class];
     const share = formatPercent(item.share_bp ?? 0);
     const joined = caption(item);
-    const labels = textWidth(joined, labelSize) + pad * 2 <= rect.width ? [joined] : [name, share];
+    // On a phone a label never takes a third line: the share, listed below the map, gives way.
+    const stacked = width < 600 ? [name] : [name, share];
+    const labels = textWidth(joined, labelSize) + pad * 2 <= rect.width ? [joined] : stacked;
     return { pad, labelSize, valueSize, share, value, labels };
   }
 

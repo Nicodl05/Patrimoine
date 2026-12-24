@@ -155,6 +155,8 @@ class Investment(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # What a property was bought for; optional.
     purchase_price_cents: Mapped[int | None]
+    # Share of the first member in a common one, in basis points; None is the default.
+    ownership_first_bp: Mapped[int | None]
 
 
 class InvestmentSnapshot(Base):
@@ -212,6 +214,8 @@ class Loan(Base):
     monthly_payment_cents: Mapped[int | None]
     note: Mapped[str] = mapped_column(Text)
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # As on investments.
+    ownership_first_bp: Mapped[int | None]
 
 
 class LoanSnapshot(Base):

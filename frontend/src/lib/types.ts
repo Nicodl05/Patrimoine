@@ -170,6 +170,8 @@ export interface Snapshot {
 }
 
 export interface Investment {
+  /** Common items only; null: half each. */
+  ownership: PercentShare[] | null;
   id: number;
   name: string;
   type: InvestmentType;
@@ -212,6 +214,9 @@ export interface HoldingLine {
 }
 
 export interface Loan {
+  /** Common items only; null: the default, which may follow the property. */
+  ownership: PercentShare[] | null;
+  effective_ownership: PercentShare[];
   id: number;
   name: string;
   owner_id: number | null;
@@ -343,5 +348,6 @@ export type InvestmentPatch = Partial<
     | 'zones'
     | 'asset_classes'
     | 'purchase_price_cents'
+    | 'ownership'
   >
 >;

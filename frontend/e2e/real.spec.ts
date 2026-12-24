@@ -485,7 +485,7 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await sheet.getByLabel(fr.wealth.remaining).fill('300000');
   await save(fr.wealth.addLoan);
   // 265 000 + 500 - 300 000: negative, and said so.
-  await expect(total).toContainText(/-34\s?500\s€/);
+  await expect(total).toContainText(/−34\s?500\s€/);
   await expect(page.getByText(fr.wealth.debtAboveAssets)).toBeVisible();
   await expect(page.getByTestId('tile-loan')).toHaveCount(0);
   await page.getByTestId('loan-bar').click();

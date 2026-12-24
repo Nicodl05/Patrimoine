@@ -138,6 +138,16 @@ def test_key_derivation_cost_is_bounded(world: World, tmp_path: Path, log2_n: in
             "references",
         ),
         ("UPDATE alembic_version SET version_num = '9999'", "newer"),
+        (
+            "INSERT INTO loans (name, owner_id, remaining_cents, note, ownership_first_bp) "
+            "VALUES ('x', 1, 1, '', 5000)",
+            "ownership_first_bp",
+        ),
+        (
+            "INSERT INTO loans (name, owner_id, remaining_cents, note, ownership_first_bp) "
+            "VALUES ('x', NULL, 1, '', 10001)",
+            "ownership_first_bp",
+        ),
     ],
 )
 def test_untrusted_content_is_rejected(
@@ -191,7 +201,7 @@ def newer_migrations(tmp_path: Path) -> Path:
     (target / "versions" / "9001_test.py").write_text(
         "from alembic import op\n"
         "revision = '9001'\n"
-        "down_revision = '0008'\n"
+        "down_revision = '0009'\n"
         "def upgrade() -> None:\n"
         "    op.execute('CREATE TABLE extra (id INTEGER PRIMARY KEY)')\n"
     )

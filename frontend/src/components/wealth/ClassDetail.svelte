@@ -3,7 +3,7 @@
   import { fr } from '../../lib/i18n/fr';
   import { session } from '../../lib/session.svelte';
   import type { HoldingLine, Investment, Loan, Portfolio, WealthClass } from '../../lib/types';
-  import { takesImport, WEALTH_TONES } from '../../lib/wealth';
+  import { quotaHint, takesImport, WEALTH_TONES } from '../../lib/wealth';
   import Amount from '../Amount.svelte';
   import InvestmentRow from '../invest/InvestmentRow.svelte';
 
@@ -48,6 +48,7 @@
   <ul class="mt-2 divide-y divide-line border-t border-line">
     {#if loan}
       {#each portfolio.loans as item (item.id)}
+        {const quota = $derived(quotaHint(item, portfolio.members))}
         <li data-testid="loan">
           <button
             type="button"
@@ -63,6 +64,7 @@
               <span class="block break-words">{item.name}</span>
               <span class="block text-xs text-muted">
                 {ownerName(item.owner_id)}
+                {#if quota}· <span data-testid="quota-hint">{fr.invest.quotaHint(quota)}</span>{/if}
                 {#if isHalved(item.owner_id)}· {fr.wealth.halfShown}{/if}
                 {#if item.monthly_payment_cents !== null}
                   · {fr.wealth.paymentOf}
@@ -76,6 +78,11 @@
             <span class="shrink-0 font-bold whitespace-nowrap">
               {#if item.remaining_cents}−{/if}<Amount cents={item.remaining_cents} />
             </span>
+            {#if !isHalved(item.owner_id)}
+              <span class="shrink-0 text-sm text-accent underline" aria-hidden="true">
+                {fr.wealth.edit}
+              </span>
+            {/if}
           </button>
         </li>
       {/each}

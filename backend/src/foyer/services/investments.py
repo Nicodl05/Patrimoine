@@ -26,9 +26,9 @@ from foyer.db.models import (
 )
 from foyer.domain import holdings as line_rules
 from foyer.domain import investments as rules
-from foyer.domain import member_view as view_rules
 from foyer.domain import net_worth
 from foyer.domain.budget import share_bp
+from foyer.domain.member_view import HALF_BP, Part, Share, first_part, first_parts
 from foyer.importers.budget_csv import ODD_SPACES
 from foyer.services.budget import UNDO_RETENTION, MemberView, check_text, check_undoable
 from foyer.services.context import AppContext
@@ -58,6 +58,7 @@ class InvestmentData:
     zones: dict[rules.Zone, int] | None = None
     asset_classes: dict[rules.AssetClass, int] | None = None
     purchase_price_cents: int | None = None  # properties only
+    ownership: list[Share] | None = None  # common ones only; None stands for 50/50
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,8 @@ class LoanView:
     monthly_payment_cents: int | None
     note: str
     history: tuple[SnapshotView, ...]
+    ownership: list[Share] | None
+    effective_ownership: list[Share]  # what is counted, defaults applied
 
 
 @dataclass(frozen=True)
@@ -198,7 +201,44 @@ def today(ctx: AppContext) -> date:
     return ctx.clock().astimezone(TIMEZONE).date()
 
 
-def _data(row: Investment) -> InvestmentData:
+def member_ids(db: Session) -> list[int]:
+    """Ids of the members; the first one is the first of every pair."""
+    return list(db.scalars(select(Member.id).order_by(Member.id)))
+
+
+def shares(ids: list[int], first_bp: int) -> list[Share]:
+    return [
+        Share(member_id=member, share_bp=bp)
+        for member, bp in zip(ids, (first_bp, rules.FULL_BP - first_bp), strict=True)
+    ]
+
+
+def stored_shares(ids: list[int], first_bp: int | None) -> list[Share] | None:
+    return None if first_bp is None else shares(ids, first_bp)
+
+
+def first_bp_of(ids: list[int], ownership: list[Share] | None) -> int | None:
+    """What is stored of a checked ownership."""
+    if ownership is None:
+        return None
+    return next(item["share_bp"] for item in ownership if item["member_id"] == ids[0])
+
+
+def check_ownership(db: Session, owner_id: int | None, ownership: list[Share] | None) -> None:
+    if ownership is None:
+        return
+    if owner_id is not None:
+        raise InvalidInputError("La répartition ne concerne que les biens communs", "ownership")
+    if sorted(item["member_id"] for item in ownership) != member_ids(db):
+        raise InvalidInputError("Indiquez la part de chacun des deux membres", "ownership")
+    if (
+        any(item["share_bp"] < 0 for item in ownership)
+        or sum(item["share_bp"] for item in ownership) != rules.FULL_BP
+    ):
+        raise InvalidInputError("La somme des parts doit être égale à 100 %", "ownership")
+
+
+def _data(row: Investment, ids: list[int]) -> InvestmentData:
     return InvestmentData(
         name=row.name,
         type=cast("rules.InvestmentType", row.type),
@@ -209,6 +249,7 @@ def _data(row: Investment) -> InvestmentData:
         zones=cast("dict[rules.Zone, int]", dict(row.zones)),
         asset_classes=cast("dict[rules.AssetClass, int]", dict(row.asset_classes)),
         purchase_price_cents=row.purchase_price_cents,
+        ownership=stored_shares(ids, row.ownership_first_bp),
     )
 
 
@@ -270,13 +311,39 @@ def _line_view(row: InvestmentLine) -> LineView:
     )
 
 
-def _half_lines(lines: tuple[LineView, ...], first_up: bool) -> tuple[LineView, ...]:
-    """Value, cost and gain of each line at 50/50; what was typed stays as it is."""
-    ups = view_rules.round_ups([line.value_cents for line in lines], first_up)
+@dataclass(frozen=True)
+class _Cut:
+    """How one member's part of an investment or a loan is taken."""
+
+    first_bp: int
+    index: int  # 0 or 1: the member
+    up: bool  # rounding of the first member's part
+
+    def of(self, value: int) -> int:
+        first = first_part(value, self.first_bp, self.up)
+        return first if self.index == 0 else value - first
+
+
+def _cuts(values: list[int], bps: list[int], index: int) -> tuple[list[_Cut], list[int]]:
+    """A cut per item, and the member's part of each value; see `first_parts`."""
+    parts: list[Part] = first_parts(list(zip(values, bps, strict=True)))
+    cuts = [_Cut(bp, index, part.up) for bp, part in zip(bps, parts, strict=True)]
+    owned = [
+        part.cents if index == 0 else value - part.cents
+        for value, part in zip(values, parts, strict=True)
+    ]
+    return cuts, owned
+
+
+def _cut_lines(lines: tuple[LineView, ...], cut: _Cut) -> tuple[LineView, ...]:
+    """The member's part of value, cost and gain of each line; what was typed stays."""
+    parts = first_parts([(line.value_cents, cut.first_bp) for line in lines], cut.up)
     result = []
-    for line, up in zip(lines, ups, strict=True):
-        value = view_rules.half(line.value_cents, up)
-        cost = None if line.cost_cents is None else view_rules.half(line.cost_cents, up)
+    for line, part in zip(lines, parts, strict=True):
+        value = part.cents if cut.index == 0 else line.value_cents - part.cents
+        cost = None
+        if line.cost_cents is not None:
+            cost = replace(cut, up=part.up).of(line.cost_cents)
         gain = None if cost is None else value - cost
         bp = None if gain is None or cost is None else line_rules.gain_bp(gain, cost)
         result.append(
@@ -292,12 +359,12 @@ def _investment_view(
     *,
     total: int,
     history: list[tuple[date, int]],
-    halved_up: bool | None,
+    cut: _Cut | None,
 ) -> InvestmentView:
-    """`data` holds the values counted; `halved_up` is set when they are a half."""
+    """`data` holds the values counted; `cut` is set when they are a member's part."""
     lines = tuple(_line_view(line) for line in live_lines(db, row.id))
-    if halved_up is not None:
-        lines = _half_lines(lines, halved_up)
+    if cut is not None:
+        lines = _cut_lines(lines, cut)
     costs = [line.cost_cents for line in lines if line.cost_cents is not None]
     gain = sum(line.gain_cents or 0 for line in lines) if costs else None
     return InvestmentView(
@@ -312,13 +379,28 @@ def _investment_view(
     )
 
 
-def _loans(db: Session) -> list[LoanView]:
+def _default_loan_bp(properties: list[Investment]) -> int:
+    """A loan follows the only property when it is common, else it is 50/50."""
+    if len(properties) == 1 and properties[0].owner_id is None:
+        first_bp = properties[0].ownership_first_bp
+        if first_bp is not None:
+            return first_bp
+    return HALF_BP
+
+
+def _loans(db: Session, ids: list[int], default_bp: int) -> list[LoanView]:
     histories: dict[int, list[SnapshotView]] = {}
     for item in db.scalars(select(LoanSnapshot).order_by(LoanSnapshot.on_date)):
         histories.setdefault(item.loan_id, []).append(
             SnapshotView(item.on_date, item.remaining_cents)
         )
     query = select(Loan).where(Loan.deleted_at.is_(None)).order_by(Loan.id)
+
+    def effective(row: Loan) -> int:
+        if row.owner_id is not None:
+            return rules.FULL_BP if row.owner_id == ids[0] else 0
+        return default_bp if row.ownership_first_bp is None else row.ownership_first_bp
+
     return [
         LoanView(
             id=row.id,
@@ -328,61 +410,73 @@ def _loans(db: Session) -> list[LoanView]:
             monthly_payment_cents=row.monthly_payment_cents,
             note=row.note,
             history=tuple(histories.get(row.id, ())),
+            ownership=stored_shares(ids, row.ownership_first_bp),
+            effective_ownership=shares(ids, effective(row)),
         )
         for row in db.scalars(query)
     ]
+
+
+def _first_bp(row: Investment, first_member: int) -> int:
+    """Share of the first member, whoever owns the investment."""
+    if row.owner_id is not None:
+        return rules.FULL_BP if row.owner_id == first_member else 0
+    return HALF_BP if row.ownership_first_bp is None else row.ownership_first_bp
 
 
 def _member_investments(
     rows: list[Investment],
     items: dict[int, InvestmentData],
     histories: dict[int, list[tuple[date, int]]],
+    bps: dict[int, int],
     index: int,
-) -> dict[int, bool]:
-    """Halve the common investments in place; return the rounding direction of each."""
-    common = [row.id for row in rows if row.owner_id is None]
-    values = view_rules.round_ups([items[key].value_cents for key in common], index == 0)
-    monthly = view_rules.round_ups(
-        [items[key].monthly_contribution_cents for key in common], index == 0
-    )
-    for key, up, monthly_up in zip(common, values, monthly, strict=True):
+) -> dict[int, _Cut]:
+    """Keep the member's part of each investment, in place; return how it was taken."""
+    keys = [row.id for row in rows]
+    weights = [bps[key] for key in keys]
+    cuts, values = _cuts([items[key].value_cents for key in keys], weights, index)
+    _, monthly = _cuts([items[key].monthly_contribution_cents for key in keys], weights, index)
+    for key, cut, value, contribution in zip(keys, cuts, values, monthly, strict=True):
         item = items[key]
         price = item.purchase_price_cents
         items[key] = replace(
             item,
-            value_cents=view_rules.half(item.value_cents, up),
-            monthly_contribution_cents=view_rules.half(item.monthly_contribution_cents, monthly_up),
-            purchase_price_cents=None if price is None else view_rules.half(price, up),
+            value_cents=value,
+            monthly_contribution_cents=contribution,
+            purchase_price_cents=None if price is None else cut.of(price),
         )
         # Same direction over time, so that an unchanged value shows no change.
-        histories[key] = [(day, view_rules.half(value, up)) for day, value in histories[key]]
-    return dict(zip(common, values, strict=True))
+        histories[key] = [(day, cut.of(amount)) for day, amount in histories[key]]
+    return dict(zip(keys, cuts, strict=True))
 
 
-def _member_loans(loans: list[LoanView], member_id: int, index: int) -> list[LoanView]:
-    """Own loans, plus half of the common ones."""
-    own = [loan for loan in loans if loan.owner_id in (None, member_id)]
-    ups = iter(
-        view_rules.round_ups(
-            [loan.remaining_cents for loan in own if loan.owner_id is None], index == 0
-        )
+def _first_loan_bp(loan: LoanView, first_member: int) -> int:
+    return next(
+        item["share_bp"] for item in loan.effective_ownership if item["member_id"] == first_member
+    )
+
+
+def _member_loans(loans: list[LoanView], ids: list[int], index: int) -> list[LoanView]:
+    """Own loans, plus the member's share of the common ones."""
+    own = [loan for loan in loans if loan.owner_id in (None, ids[index])]
+    cuts, remaining = _cuts(
+        [loan.remaining_cents for loan in own],
+        [_first_loan_bp(loan, ids[0]) for loan in own],
+        index,
     )
     result = []
-    for row in own:
-        loan = row
-        if row.owner_id is None:
-            up = next(ups)
-            payment = loan.monthly_payment_cents
-            loan = replace(
+    for loan, cut, value in zip(own, cuts, remaining, strict=True):
+        payment = loan.monthly_payment_cents
+        result.append(
+            replace(
                 loan,
-                remaining_cents=view_rules.half(loan.remaining_cents, up),
-                monthly_payment_cents=None if payment is None else view_rules.half(payment, up),
+                remaining_cents=value,
+                monthly_payment_cents=None if payment is None else cut.of(payment),
                 history=tuple(
-                    SnapshotView(point.date, view_rules.half(point.value_cents, up))
-                    for point in loan.history
+                    SnapshotView(point.date, cut.of(point.value_cents)) for point in loan.history
                 ),
             )
-        result.append(loan)
+        )
     return result
 
 
@@ -394,10 +488,11 @@ def _wealth(
     items: dict[int, InvestmentData],
     histories: dict[int, list[tuple[date, int]]],
     loans: list[LoanView],
+    bps: dict[int, int],
     day: date,
 ) -> WealthView:
     def owner(owner_id: int | None) -> int | None:
-        if index is not None:  # the common part is already halved
+        if index is not None:  # only the member's part is left
             return index
         return None if owner_id is None else ids.index(owner_id)
 
@@ -409,6 +504,7 @@ def _wealth(
             items[row.id].value_cents,
             histories[row.id],
             items[row.id].purchase_price_cents,
+            bps[row.id],
         )
         for row in rows
     ]
@@ -419,6 +515,7 @@ def _wealth(
             owner(loan.owner_id),
             loan.remaining_cents,
             [(point.date, point.value_cents) for point in loan.history],
+            first_bp=_first_loan_bp(loan, ids[0]),
         )
         for loan in loans
     ]
@@ -486,7 +583,7 @@ def _asset_classes(exposure: rules.Exposure) -> list[AssetClassAmounts]:
     ]
 
 
-def _rule_holding(data: InvestmentData, owner: int | None) -> rules.Holding:
+def _rule_holding(data: InvestmentData, owner: int | None, first_bp: int) -> rules.Holding:
     return rules.Holding(
         type=data.type,
         owner=owner,
@@ -494,6 +591,7 @@ def _rule_holding(data: InvestmentData, owner: int | None) -> rules.Holding:
         monthly_contribution_cents=data.monthly_contribution_cents,
         zones=data.zones or {},
         asset_classes=data.asset_classes or {},
+        first_bp=first_bp,
     )
 
 
@@ -507,7 +605,7 @@ def _member_amounts(member: int, value: rules.Amounts, exposure: rules.Exposure)
 
 
 def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Portfolio:
-    """The household portfolio, or the part of one member: own plus half of the common."""
+    """The household portfolio, or one member's part: own plus their share of the common."""
     members = list(db.scalars(select(Member).order_by(Member.id)))
     ids = [member.id for member in members]
     if member_id is not None and member_id not in ids:
@@ -517,25 +615,38 @@ def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Port
     if member_id is not None:
         query = query.where((Investment.owner_id == member_id) | Investment.owner_id.is_(None))
     rows = list(db.scalars(query))
-    items = {row.id: _data(row) for row in rows}
+    properties = list(
+        db.scalars(
+            select(Investment).where(
+                Investment.deleted_at.is_(None), Investment.type == "real_estate"
+            )
+        )
+    )
+    items = {row.id: _data(row, ids) for row in rows}
+    # Share of the first member in each investment, personal ones included.
+    bps = {row.id: _first_bp(row, ids[0]) for row in rows}
     histories: dict[int, list[tuple[date, int]]] = {row.id: [] for row in rows}
     for item in db.scalars(select(InvestmentSnapshot).order_by(InvestmentSnapshot.on_date)):
         if item.investment_id in histories:
             histories[item.investment_id].append((item.on_date, item.value_cents))
-    loans = _loans(db)
-    halved: dict[int, bool] = {}
-    if member_id is not None and index is not None:
-        halved = _member_investments(rows, items, histories, index)
-        loans = _member_loans(loans, member_id, index)
+    loans = _loans(db, ids, _default_loan_bp(properties))
+    cuts: dict[int, _Cut] = {}
+    if index is not None:
+        cuts = _member_investments(rows, items, histories, bps, index)
+        loans = _member_loans(loans, ids, index)
 
     holdings = [
-        _rule_holding(items[row.id], None if row.owner_id is None else ids.index(row.owner_id))
+        _rule_holding(
+            items[row.id],
+            None if row.owner_id is None else ids.index(row.owner_id),
+            bps[row.id],
+        )
         for row in rows
     ]
     result = rules.breakdown(holdings)
     totals = list(zip(ids, result.members, result.member_exposure, strict=True))
     if index is not None:
-        # Everything left belongs to the member; breakdown() would halve the common again.
+        # Everything left belongs to the member; breakdown() would share the common again.
         mine = rules.breakdown([replace(holding, owner=index) for holding in holdings])
         nothing = rules.breakdown([])
         totals = [
@@ -546,7 +657,14 @@ def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Port
     return Portfolio(
         loans=loans,
         wealth=_wealth(
-            ids, index, rows=rows, items=items, histories=histories, loans=loans, day=day
+            ids,
+            index,
+            rows=rows,
+            items=items,
+            histories=histories,
+            loans=loans,
+            bps=bps,
+            day=day,
         ),
         members=[MemberView(m.id, m.name, m.color) for m in members],
         investments=[
@@ -556,7 +674,7 @@ def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Port
                 items[row.id],
                 total=result.total.value_cents,
                 history=histories[row.id],
-                halved_up=halved.get(row.id),
+                cut=cuts.get(row.id),
             )
             for row in rows
         ],
@@ -600,6 +718,7 @@ def _normalise(db: Session, data: InvestmentData) -> InvestmentData:
         raise InvalidInputError(f"La note est limitée à {NOTE_MAX} caractères", "note")
     if data.owner_id is not None and db.get(Member, data.owner_id) is None:
         raise InvalidInputError("Ce membre n'existe pas", "owner_id")
+    check_ownership(db, data.owner_id, data.ownership)
     asset_classes = data.asset_classes
     if asset_classes is None:
         property_like = data.type in ("scpi", "real_estate")
@@ -614,7 +733,7 @@ def _normalise(db: Session, data: InvestmentData) -> InvestmentData:
     )
 
 
-def _apply(row: Investment, data: InvestmentData) -> None:
+def _apply(row: Investment, data: InvestmentData, ids: list[int]) -> None:
     row.name = data.name
     row.type = data.type
     row.value_cents = data.value_cents
@@ -624,6 +743,14 @@ def _apply(row: Investment, data: InvestmentData) -> None:
     row.zones = cast("dict[str, int]", dict(data.zones or {}))
     row.asset_classes = cast("dict[str, int]", dict(data.asset_classes or {}))
     row.purchase_price_cents = data.purchase_price_cents
+    row.ownership_first_bp = first_bp_of(ids, data.ownership)
+
+
+def with_cleared_ownership(changes: dict[str, object]) -> dict[str, object]:
+    """Giving an owner drops the shares, unless the same change also sends some."""
+    if changes.get("owner_id") is None:
+        return changes
+    return {"ownership": None, **changes}
 
 
 def record(db: Session, investment_id: int, day: date, value_cents: int) -> None:
@@ -642,7 +769,7 @@ def record(db: Session, investment_id: int, day: date, value_cents: int) -> None
 def add_investment(db: Session, data: InvestmentData, day: date) -> Investment:
     """Add an investment with the first point of its history, dated `day`."""
     row = Investment()
-    _apply(row, _normalise(db, data))
+    _apply(row, _normalise(db, data), member_ids(db))
     db.add(row)
     db.flush()
     record(db, row.id, day, row.value_cents)
@@ -662,13 +789,15 @@ def update(
     with ctx.db.begin() as db:
         row = get_investment(db, investment_id)
         previous = row.value_cents
-        data = _normalise(db, replace(_data(row), **changes))  # type: ignore[arg-type]
+        ids = member_ids(db)
+        merged = replace(_data(row, ids), **with_cleared_ownership(changes))  # type: ignore[arg-type]
+        data = _normalise(db, merged)
         if live_lines(db, row.id):
             if data.value_cents != previous:
                 raise InvalidInputError("La valeur vient des lignes : modifiez-les", "value_cents")
             if data.type in TYPES_WITHOUT_LINES:
                 raise InvalidInputError("Ce type ne peut pas avoir de lignes", "type")
-        _apply(row, data)
+        _apply(row, data, ids)
         db.flush()
         if row.value_cents != previous:
             record(db, row.id, today(ctx), row.value_cents)

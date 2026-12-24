@@ -28,10 +28,12 @@ _CENTS = {
     ("investments", "value_cents"): _MAX_TOTAL_CENTS,
     ("investments", "monthly_contribution_cents"): MAX_CENTS,
     ("investments", "purchase_price_cents"): MAX_CENTS,
+    ("investments", "ownership_first_bp"): investments.FULL_BP,
     ("investment_snapshots", "value_cents"): _MAX_TOTAL_CENTS,
     ("investment_lines", "cash_cents"): MAX_CENTS,
     ("loans", "remaining_cents"): MAX_CENTS,
     ("loans", "monthly_payment_cents"): MAX_CENTS,
+    ("loans", "ownership_first_bp"): investments.FULL_BP,
     ("loan_snapshots", "remaining_cents"): MAX_CENTS,
 }
 _ENUMS: dict[tuple[str, str], tuple[str, ...]] = {
@@ -120,3 +122,10 @@ def check(connection: sqlite3.Connection) -> None:
     ).fetchone()
     if missing:
         raise BackupError("unacceptable value in budget_lines.percent_first_bp")
+    for name in ("investments", "loans"):
+        personal = connection.execute(
+            f"SELECT 1 FROM {name}"  # noqa: S608  # constants
+            " WHERE owner_id IS NOT NULL AND ownership_first_bp IS NOT NULL"
+        ).fetchone()
+        if personal:
+            raise BackupError(f"unacceptable value in {name}.ownership_first_bp")

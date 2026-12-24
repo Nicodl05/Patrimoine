@@ -16,7 +16,7 @@ describe('formats', () => {
   it('formats cents in French', () => {
     expect(formatAmount(123456)).toBe('1\u202f234,56\u00a0€');
     expect(formatAmount(7)).toBe('0,07\u00a0€');
-    expect(formatAmount(-100000001)).toBe('-1\u202f000\u202f000,01\u00a0€');
+    expect(formatAmount(-100000001)).toBe('−1\u202f000\u202f000,01\u00a0€');
   });
 
   it('refuses non integer amounts', () => {

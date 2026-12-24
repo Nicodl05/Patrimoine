@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from foyer.domain import budget as rules
-from foyer.domain.member_view import half, round_ups
+from foyer.domain.member_view import first_parts
 from foyer.services import demo
 from tests.budget.test_api import ALEX, SAM, add, box, budget, tab
 from tests.conftest import Browser, World
@@ -140,11 +140,14 @@ def test_unknown_member(tab: Browser, path: str) -> None:
     assert tab.get(f"{path}?member=99").status_code == 404
 
 
-def test_halves_add_up() -> None:
-    values = [3, 4, 5, 7, 0, 1]
-    for first_up in (True, False):
-        halves = [half(v, u) for v, u in zip(values, round_ups(values, first_up), strict=True)]
-        assert sum(halves) == (sum(values) + first_up) // 2
+@pytest.mark.parametrize("bp", [0, 1, 3_700, 5_000, 6_000, 9_999, 10_000])
+def test_parts_add_up_to_the_share_of_the_total(bp: int) -> None:
+    values = [3, 4, 5, 7, 0, 1, 100_001]
+    for round_up in (True, False):
+        parts = first_parts([(value, bp) for value in values], round_up)
+        exact = sum(values) * bp
+        assert sum(part.cents for part in parts) == (exact + 9_999 * round_up) // 10_000
+        assert all(0 <= part.cents <= value for part, value in zip(parts, values, strict=True))
 
 
 def test_member_view_of_the_investments(tab: Browser) -> None:

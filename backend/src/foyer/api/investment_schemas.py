@@ -18,6 +18,15 @@ Quantity = Annotated[str, Field(strict=True, pattern=r"^[0-9]{1,9}([.,][0-9]{1,8
 Price = Annotated[str, Field(strict=True, pattern=r"^[0-9]{1,9}([.,][0-9]{1,6})?$")]
 
 
+class ShareWrite(_Request):
+    member_id: Id
+    share_bp: BasisPoints
+
+
+# Both members; the service checks that and the total.
+Ownership = Annotated[list[ShareWrite], Field(max_length=2)]
+
+
 class InvestmentCreate(_Request):
     name: str = Field(max_length=200)
     type: InvestmentType
@@ -28,10 +37,11 @@ class InvestmentCreate(_Request):
     zones: dict[Zone, BasisPoints] | None = None
     asset_classes: dict[AssetClass, BasisPoints] | None = None
     purchase_price_cents: Cents | None = None
+    ownership: Ownership | None = None
 
 
 class InvestmentUpdate(_Patch):
-    _nullable = frozenset({"owner_id", "purchase_price_cents"})
+    _nullable = frozenset({"owner_id", "purchase_price_cents", "ownership"})
 
     name: str | None = Field(default=None, max_length=200)
     type: InvestmentType | None = None
@@ -43,6 +53,7 @@ class InvestmentUpdate(_Patch):
     zones: dict[Zone, BasisPoints] | None = None
     asset_classes: dict[AssetClass, BasisPoints] | None = None
     purchase_price_cents: Cents | None = None
+    ownership: Ownership | None = None
 
 
 class LineCreate(_Request):
@@ -74,16 +85,18 @@ class LoanCreate(_Request):
     owner_id: Id | None = None
     monthly_payment_cents: Cents | None = None
     note: str = Field(default="", max_length=2000)
+    ownership: Ownership | None = None
 
 
 class LoanUpdate(_Patch):
-    _nullable = frozenset({"owner_id", "monthly_payment_cents"})
+    _nullable = frozenset({"owner_id", "monthly_payment_cents", "ownership"})
 
     name: str | None = Field(default=None, max_length=200)
     remaining_cents: Cents | None = None
     owner_id: Id | None = None
     monthly_payment_cents: Cents | None = None
     note: str | None = Field(default=None, max_length=2000)
+    ownership: Ownership | None = None
 
 
 class BrokerPreviewRequest(_Request):
@@ -124,6 +137,11 @@ class LineOut(_Out):
     gain_bp: int | None
 
 
+class ShareOut(_Out):
+    member_id: int
+    share_bp: int
+
+
 class InvestmentOut(_Out):
     id: int
     name: str
@@ -141,6 +159,7 @@ class InvestmentOut(_Out):
     lines: list[LineOut]
     gain_cents: int | None
     gain_bp: int | None
+    ownership: list[ShareOut] | None
 
 
 class LoanOut(_Out):
@@ -151,6 +170,8 @@ class LoanOut(_Out):
     monthly_payment_cents: int | None
     note: str
     history: list[SnapshotOut]
+    ownership: list[ShareOut] | None
+    effective_ownership: list[ShareOut]
 
 
 class WealthHoldingOut(_Out):

@@ -5,7 +5,7 @@
   import { isHalved } from '../../lib/scope.svelte';
   import { session } from '../../lib/session.svelte';
   import type { HoldingLine, Investment, InvestmentPatch, Member } from '../../lib/types';
-  import { holdsLines, takesImport } from '../../lib/wealth';
+  import { holdsLines, quotaHint, takesImport } from '../../lib/wealth';
   import Amount from '../Amount.svelte';
   import OwnerTag from '../budget/OwnerTag.svelte';
   import Icon from '../Icon.svelte';
@@ -30,6 +30,7 @@
   // What is still waiting to be saved stays on screen.
   const shown = $derived({ ...investment, ...pendingInvestment(investment.id) });
 
+  const quota = $derived(quotaHint(investment, members));
   const halved = $derived(isHalved(investment.owner_id));
 
   const send = (patch: InvestmentPatch) =>
@@ -104,19 +105,22 @@
         lineName={shown.name}
         onchange={(owner_id: number | null) => void send({ owner_id })}
       />
-      <span class="flex items-center gap-1">
-        {fr.invest.monthly}
-        <span class="min-w-20 text-text">
-          <InlineValue
-            align="right"
-            value={shown.monthly_contribution_cents}
-            label={fr.invest.editMonthly(shown.name)}
-            save={(cents) => send({ monthly_contribution_cents: Number(cents) })}
-          >
-            <Amount cents={shown.monthly_contribution_cents} />
-          </InlineValue>
+      {#if quota}<span data-testid="quota-hint">{fr.invest.quotaHint(quota)}</span>{/if}
+      {#if shown.type !== 'real_estate' || shown.monthly_contribution_cents}
+        <span class="flex items-center gap-1">
+          {fr.invest.monthly}
+          <span class="min-w-20 text-text">
+            <InlineValue
+              align="right"
+              value={shown.monthly_contribution_cents}
+              label={fr.invest.editMonthly(shown.name)}
+              save={(cents) => send({ monthly_contribution_cents: Number(cents) })}
+            >
+              <Amount cents={shown.monthly_contribution_cents} />
+            </InlineValue>
+          </span>
         </span>
-      </span>
+      {/if}
       {#if investment.purchase_price_cents !== null}
         <span>{fr.wealth.boughtFor} <Amount cents={investment.purchase_price_cents} /></span>
       {/if}

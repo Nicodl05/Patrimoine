@@ -627,7 +627,7 @@
           },
           "member_totals": {
             "items": {
-              "$ref": "#/components/schemas/ShareOut"
+              "$ref": "#/components/schemas/foyer__api__budget_schemas__ShareOut"
             },
             "title": "Member Totals",
             "type": "array"
@@ -1399,7 +1399,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ShareOut"
+                  "$ref": "#/components/schemas/foyer__api__budget_schemas__ShareOut"
                 },
                 "type": "array"
               },
@@ -1577,6 +1577,21 @@
             ],
             "title": "Owner Id"
           },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShareWrite"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
+          },
           "purchase_price_cents": {
             "anyOf": [
               {
@@ -1727,6 +1742,20 @@
             ],
             "title": "Owner Id"
           },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/foyer__api__investment_schemas__ShareOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
+          },
           "purchase_price_cents": {
             "anyOf": [
               {
@@ -1809,7 +1838,8 @@
           "wealth_class",
           "lines",
           "gain_cents",
-          "gain_bp"
+          "gain_bp",
+          "ownership"
         ],
         "title": "InvestmentOut",
         "type": "object"
@@ -1892,6 +1922,21 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShareWrite"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
           },
           "purchase_price_cents": {
             "anyOf": [
@@ -2177,6 +2222,21 @@
             ],
             "title": "Owner Id"
           },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShareWrite"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
+          },
           "remaining_cents": {
             "maximum": 100000000000.0,
             "minimum": 0.0,
@@ -2193,6 +2253,13 @@
       },
       "LoanOut": {
         "properties": {
+          "effective_ownership": {
+            "items": {
+              "$ref": "#/components/schemas/foyer__api__investment_schemas__ShareOut"
+            },
+            "title": "Effective Ownership",
+            "type": "array"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/SnapshotOut"
@@ -2234,6 +2301,20 @@
             ],
             "title": "Owner Id"
           },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/foyer__api__investment_schemas__ShareOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
+          },
           "remaining_cents": {
             "title": "Remaining Cents",
             "type": "integer"
@@ -2246,7 +2327,9 @@
           "remaining_cents",
           "monthly_payment_cents",
           "note",
-          "history"
+          "history",
+          "ownership",
+          "effective_ownership"
         ],
         "title": "LoanOut",
         "type": "object"
@@ -2303,6 +2386,21 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShareWrite"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
           },
           "remaining_cents": {
             "anyOf": [
@@ -2969,22 +3067,27 @@
         "title": "SetupStatus",
         "type": "object"
       },
-      "ShareOut": {
+      "ShareWrite": {
+        "additionalProperties": false,
         "properties": {
-          "amount_cents": {
-            "title": "Amount Cents",
+          "member_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": 1.0,
+            "title": "Member Id",
             "type": "integer"
           },
-          "member_id": {
-            "title": "Member Id",
+          "share_bp": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Share Bp",
             "type": "integer"
           }
         },
         "required": [
           "member_id",
-          "amount_cents"
+          "share_bp"
         ],
-        "title": "ShareOut",
+        "title": "ShareWrite",
         "type": "object"
       },
       "SimulateRequest": {
@@ -3684,7 +3787,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ShareOut"
+                  "$ref": "#/components/schemas/foyer__api__budget_schemas__ShareOut"
                 },
                 "type": "array"
               },
@@ -3754,7 +3857,7 @@
           },
           "shares": {
             "items": {
-              "$ref": "#/components/schemas/ShareOut"
+              "$ref": "#/components/schemas/foyer__api__budget_schemas__ShareOut"
             },
             "title": "Shares",
             "type": "array"
@@ -3945,6 +4048,24 @@
           }
         },
         "title": "LineUpdate",
+        "type": "object"
+      },
+      "foyer__api__budget_schemas__ShareOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id",
+          "amount_cents"
+        ],
+        "title": "ShareOut",
         "type": "object"
       },
       "foyer__api__investment_schemas__LineCreate": {
@@ -4291,6 +4412,24 @@
           }
         },
         "title": "LineUpdate",
+        "type": "object"
+      },
+      "foyer__api__investment_schemas__ShareOut": {
+        "properties": {
+          "member_id": {
+            "title": "Member Id",
+            "type": "integer"
+          },
+          "share_bp": {
+            "title": "Share Bp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id",
+          "share_bp"
+        ],
+        "title": "ShareOut",
         "type": "object"
       }
     }

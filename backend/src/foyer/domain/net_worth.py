@@ -18,8 +18,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from foyer.domain.budget import share_bp, split
+from foyer.domain.budget import FULL_BP, share_bp
 from foyer.domain.investments import History, InvestmentType
+from foyer.domain.member_view import HALF_BP, first_parts
 
 WealthClass = Literal[
     "cash", "pea", "cto", "scpi", "real_estate", "crypto", "assurance_vie", "other", "loan"
@@ -61,6 +62,7 @@ class Position:
     value_cents: int
     history: History
     purchase_price_cents: int | None = None  # properties only
+    first_bp: int = HALF_BP  # share of the first member in a common position
 
 
 @dataclass(frozen=True)
@@ -177,7 +179,7 @@ def _real_estate(positions: Sequence[Position], debt: int) -> RealEstate:
 
 
 def summarise(positions: Sequence[Position], today: date) -> Wealth:
-    """Everything the wealth view displays; the common part is split 50/50 once."""
+    """Everything the wealth view displays; common ones follow their shares."""
     loans = [item for item in positions if item.wealth_class == "loan"]
     assets = sum(item.value_cents for item in positions if item.wealth_class != "loan")
     debt = sum(item.value_cents for item in loans)
@@ -189,12 +191,17 @@ def summarise(positions: Sequence[Position], today: date) -> Wealth:
 
     def shares(of_loans: bool) -> tuple[int, int]:
         chosen = [item for item in positions if (item.wealth_class == "loan") == of_loans]
-        first, second, common = (
-            sum(item.value_cents for item in chosen if item.owner == owner)
-            for owner in (0, 1, None)
+        parts = first_parts(
+            [
+                (
+                    item.value_cents,
+                    item.first_bp if item.owner is None else (FULL_BP if item.owner == 0 else 0),
+                )
+                for item in chosen
+            ]
         )
-        halves = split(common, "equal")
-        return first + halves[0], second + halves[1]
+        first = sum(part.cents for part in parts)
+        return first, sum(item.value_cents for item in chosen) - first
 
     owned, owed = shares(False), shares(True)
     first_member, second_member = (

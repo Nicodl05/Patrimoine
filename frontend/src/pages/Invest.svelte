@@ -199,9 +199,12 @@
 
   <RealEstate
     estate={wealth.real_estate}
-    hasLoan={portfolio.loans.length > 0}
+    properties={portfolio.investments.filter((item) => item.type === 'real_estate')}
+    loans={portfolio.loans}
     onadd={() => (adding = 'property')}
     onloan={() => (loanOf = 'new')}
+    onedit={(property: Investment) => (detailsOf = property.id)}
+    oneditloan={(loan: Loan) => (loanOf = loan.id)}
   />
 
   <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,17fr)]">

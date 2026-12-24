@@ -1,6 +1,13 @@
+import { formatShare } from './format';
 import { fr } from './i18n/fr';
 import { remove } from './ui.svelte';
-import type { InvestmentType, WealthClass, WealthClassSummary } from './types';
+import type {
+  InvestmentType,
+  Member,
+  PercentShare,
+  WealthClass,
+  WealthClassSummary,
+} from './types';
 
 /** CSS classes of app.css: they carry the class colours, style attributes being forbidden. */
 export const WEALTH_TONES: Record<WealthClass, string> = {
@@ -39,6 +46,25 @@ export const removeLine = (id: number, name: string): Promise<boolean> =>
 
 export const removeLoan = (id: number, name: string): Promise<boolean> =>
   remove(`/api/loans/${id}`, `/api/loans/${id}/restore`, fr.wealth.loanRemoved(name));
+
+/** "37 / 63" for a common item split unevenly, in the members' order; otherwise null. */
+export function quotaHint(
+  item: {
+    owner_id: number | null;
+    ownership: PercentShare[] | null;
+    effective_ownership?: PercentShare[];
+  },
+  members: Member[],
+): string | null {
+  const shares = members.map(
+    (member) =>
+      (item.effective_ownership ?? item.ownership)?.find((s) => s.member_id === member.id)
+        ?.share_bp,
+  );
+  if (item.owner_id !== null || shares.length !== 2 || shares.includes(undefined)) return null;
+  if (shares[0] === shares[1]) return null;
+  return shares.map((bp) => formatShare(bp ?? 0)).join(' / ');
+}
 
 /** A class with nothing in it stays out of the list. */
 export const isListed = (item: WealthClassSummary): boolean =>

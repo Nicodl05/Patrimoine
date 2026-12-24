@@ -1,7 +1,7 @@
 <script lang="ts">
   import { parseAmount } from '../../lib/amount';
   import { pendingInvestment, write } from '../../lib/budget.svelte';
-  import { formatDate } from '../../lib/format';
+  import { amountInput, formatDate } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
   import { ASSET_CLASSES, removeInvestment, today, ZONES } from '../../lib/invest';
   import type {
@@ -11,6 +11,7 @@
     Investment,
     InvestmentPatch,
     InvestmentType,
+    PercentShare,
     Member,
     Snapshot,
   } from '../../lib/types';
@@ -19,6 +20,7 @@
   import Icon from '../Icon.svelte';
   import InlineValue from '../InlineValue.svelte';
   import Allocations from './Allocations.svelte';
+  import Quota from './Quota.svelte';
   import TypeAndOwner from './TypeAndOwner.svelte';
 
   let {
@@ -71,6 +73,18 @@
     removed = null;
   }
 
+  function rename(input: HTMLInputElement) {
+    const name = input.value.trim();
+    if (name) void send({ name });
+    else input.value = shown.name;
+  }
+
+  function revalue(input: HTMLInputElement) {
+    const cents = parseAmount(input.value);
+    if (cents === null) input.value = amountInput(shown.value_cents);
+    else void send({ value_cents: cents });
+  }
+
   function onnotekey(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
     if (event.key !== 'Escape' || event.currentTarget.value === shown.note) return;
     event.preventDefault();
@@ -80,6 +94,33 @@
 
 <div class="mt-2"><SaveStatus /></div>
 <div class="mt-2 grid gap-4">
+  <label class="grid gap-1 text-sm text-muted">
+    {fr.invest.name}
+    <input
+      class="field text-base text-text"
+      maxlength="80"
+      autocomplete="off"
+      value={shown.name}
+      onchange={(event) => {
+        rename(event.currentTarget);
+      }}
+    />
+  </label>
+  {#if !investment.lines.length}
+    <label class="grid gap-1 text-sm text-muted">
+      {fr.invest.value}
+      <input
+        class="field text-base text-text text-right"
+        inputmode="decimal"
+        maxlength="20"
+        autocomplete="off"
+        value={amountInput(shown.value_cents)}
+        onchange={(event) => {
+          revalue(event.currentTarget);
+        }}
+      />
+    </label>
+  {/if}
   <TypeAndOwner
     {members}
     type={shown.type}
@@ -87,6 +128,13 @@
     ontype={(type: InvestmentType) => void send({ type })}
     onowner={(owner_id: number | null) => void send({ owner_id })}
   />
+  {#if shown.owner_id === null && members.length === 2}
+    <Quota
+      {members}
+      value={shown.ownership}
+      onchange={(ownership: PercentShare[] | null) => void send({ ownership })}
+    />
+  {/if}
   {#if shown.type === 'real_estate'}
     <div class="flex items-center justify-between gap-3 text-sm">
       <span>{fr.wealth.boughtFor}</span>

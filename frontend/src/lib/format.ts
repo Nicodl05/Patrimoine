@@ -8,7 +8,7 @@ export function formatAmount(cents: number, { trim = false } = {}): string {
   if (!Number.isSafeInteger(cents)) throw new RangeError('Amount must be integer cents');
   const digits = String(Math.abs(cents)).padStart(3, '0');
   const euros = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, GROUP);
-  const sign = cents < 0 ? '-' : '';
+  const sign = cents < 0 ? '−' : '';
   const decimals = digits.slice(-2);
   return `${sign}${euros}${trim && decimals === '00' ? '' : `,${decimals}`}${NBSP}€`;
 }
@@ -60,7 +60,7 @@ export function formatGain(bp: number): string {
 /** Exact decimal text of the API ("1234.5") to French, without going through a float. */
 export function formatDecimal(text: string, minDecimals = 0): string {
   const [whole = '0', decimals = ''] = text.split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, GROUP);
+  const grouped = whole.replace(/^-/, '−').replace(/\B(?=(\d{3})+$)/g, GROUP);
   const padded = decimals.padEnd(minDecimals, '0');
   return padded ? `${grouped},${padded}` : grouped;
 }

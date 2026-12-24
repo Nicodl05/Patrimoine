@@ -231,8 +231,8 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
 ### Patrimoine
 
 - Quantités et prix sont stockés en texte décimal exact (8 décimales au plus pour les quantités, 6 pour les prix) et transportés en chaînes décimales. Valeur d'une ligne = quantité × prix, arrondie au centime (demi-centime vers le haut).
-- **Patrimoine net** = actifs − capital restant dû. Part d'une classe = sa valeur ÷ total des actifs ; la part du crédit = capital restant ÷ total des actifs. Un bien ou un crédit commun est partagé 50/50.
-- **Vue d'un membre** (Budget et Invest) : ses lignes et placements personnels, plus sa part des lignes communes selon leur répartition, et la moitié des placements, biens et crédits communs. Tous les crédits sont immobiliers : valeur nette immobilière = biens − capital restant dû.
+- **Patrimoine net** = actifs − capital restant dû. Part d'une classe = sa valeur ÷ total des actifs ; la part du crédit = capital restant ÷ total des actifs. Un placement ou un bien commun est partagé selon les parts de détention saisies pour les deux membres (total 100 %), 50/50 par défaut. Un crédit commun a ses propres parts ; par défaut, il suit celles du bien immobilier s'il n'en existe qu'un et qu'il est commun, sinon 50/50.
+- **Vue d'un membre** (Budget et Invest) : ses lignes et placements personnels, plus sa part des lignes communes selon leur répartition, et sa part des placements, biens et crédits communs. Tous les crédits sont immobiliers : valeur nette immobilière = biens − capital restant dû.
 - **Variation du mois** = valeur actuelle − dernière valeur connue au dernier jour du mois précédent (jours de Paris). Elle inclut les versements : ce n'est pas une performance. Une ligne sans relevé antérieur, ou de base 0, est exclue et signalée comme nouvelle. Pour le crédit, le capital remboursé augmente le patrimoine net.
 
 ---

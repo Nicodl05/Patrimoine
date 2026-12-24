@@ -3,8 +3,9 @@
   import { parseAmount } from '../../lib/amount';
   import { write } from '../../lib/budget.svelte';
   import { fr } from '../../lib/i18n/fr';
-  import type { InvestmentType, Member } from '../../lib/types';
+  import type { InvestmentType, Member, PercentShare } from '../../lib/types';
   import SaveStatus from '../budget/SaveStatus.svelte';
+  import Quota from './Quota.svelte';
   import TypeAndOwner from './TypeAndOwner.svelte';
 
   let {
@@ -20,6 +21,7 @@
   let type = $state<InvestmentType>((() => initialType)());
   let purchase = $state('');
   let ownerId = $state<number | null>(null);
+  let ownership = $state<PercentShare[] | null>(null);
   let error = $state('');
   let busy = $state(false);
   let nameInput = $state<HTMLInputElement>();
@@ -53,6 +55,7 @@
         monthly_contribution_cents,
         note: note.trim(),
         purchase_price_cents,
+        ...(ownerId === null && ownership ? { ownership } : {}),
       });
       busy = false;
       if (result.ok) onclose();
@@ -103,6 +106,13 @@
     ontype={(next: InvestmentType) => (type = next)}
     onowner={(next: number | null) => (ownerId = next)}
   />
+  {#if ownerId === null && members.length === 2}
+    <Quota
+      {members}
+      value={ownership}
+      onchange={(next: PercentShare[] | null) => (ownership = next)}
+    />
+  {/if}
   {#if type === 'real_estate'}
     <label class="grid gap-1 text-sm text-muted">
       {fr.wealth.purchasePrice}

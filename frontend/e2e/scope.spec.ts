@@ -73,7 +73,9 @@ for (const width of [1440, 375]) {
     const tiles = page.locator('[data-testid^="tile-"][role="button"]');
     await expect(tiles).toHaveCount(6);
     for (const tile of await tiles.all()) {
-      await expect(tile).toContainText('%');
+      // On a phone the share gives way, so that a label never takes a third line.
+      if (width < 600) expect(await tile.locator('text').count()).toBeLessThanOrEqual(2);
+      else await expect(tile).toContainText('%');
       await expect(tile).toContainText('€');
       // No text runs past its tile.
       const outside = await tile.evaluate((node) => {

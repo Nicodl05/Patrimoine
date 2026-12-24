@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from foyer.db.models import Loan, LoanSnapshot, Member
+from foyer.domain.member_view import Share
 from foyer.importers.budget_csv import ODD_SPACES
 from foyer.services import investments
 from foyer.services.budget import check_text, check_undoable
@@ -23,6 +24,7 @@ class LoanData:
     owner_id: int | None = None
     monthly_payment_cents: int | None = None
     note: str = ""
+    ownership: list[Share] | None = None  # common ones only
 
 
 def _normalise(db: Session, data: LoanData) -> LoanData:
@@ -32,25 +34,28 @@ def _normalise(db: Session, data: LoanData) -> LoanData:
         raise InvalidInputError(f"La note est limitée à {investments.NOTE_MAX} caractères", "note")
     if data.owner_id is not None and db.get(Member, data.owner_id) is None:
         raise InvalidInputError("Ce membre n'existe pas", "owner_id")
+    investments.check_ownership(db, data.owner_id, data.ownership)
     return replace(data, name=name, note=note)
 
 
-def _data(row: Loan) -> LoanData:
+def _data(row: Loan, ids: list[int]) -> LoanData:
     return LoanData(
         name=row.name,
         remaining_cents=row.remaining_cents,
         owner_id=row.owner_id,
         monthly_payment_cents=row.monthly_payment_cents,
         note=row.note,
+        ownership=investments.stored_shares(ids, row.ownership_first_bp),
     )
 
 
-def _apply(row: Loan, data: LoanData) -> None:
+def _apply(row: Loan, data: LoanData, ids: list[int]) -> None:
     row.name = data.name
     row.remaining_cents = data.remaining_cents
     row.owner_id = data.owner_id
     row.monthly_payment_cents = data.monthly_payment_cents
     row.note = data.note
+    row.ownership_first_bp = investments.first_bp_of(ids, data.ownership)
 
 
 def record(db: Session, loan_id: int, day: date, remaining_cents: int) -> None:
@@ -66,7 +71,7 @@ def record(db: Session, loan_id: int, day: date, remaining_cents: int) -> None:
 
 def add_loan(db: Session, data: LoanData, day: date) -> Loan:
     row = Loan()
-    _apply(row, _normalise(db, data))
+    _apply(row, _normalise(db, data), investments.member_ids(db))
     db.add(row)
     db.flush()
     record(db, row.id, day, row.remaining_cents)
@@ -95,7 +100,10 @@ def update(
         day = investments.today(ctx)
         row = _loan(db, loan_id)
         previous = row.remaining_cents
-        _apply(row, _normalise(db, replace(_data(row), **changes)))  # type: ignore[arg-type]
+        ids = investments.member_ids(db)
+        cleared = investments.with_cleared_ownership(changes)
+        merged = replace(_data(row, ids), **cleared)  # type: ignore[arg-type]
+        _apply(row, _normalise(db, merged), ids)
         db.flush()
         if row.remaining_cents != previous:
             record(db, row.id, day, row.remaining_cents)

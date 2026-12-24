@@ -9,6 +9,7 @@ from foyer.auth.passwords import PUBLIC_DEMO_PASSWORDS
 from foyer.db.models import Box, BudgetLine, Investment, Loan, Member
 from foyer.domain import budget as rules
 from foyer.domain.investments import AssetClass, InvestmentType, Zone
+from foyer.domain.member_view import Share
 from foyer.services import budget, holdings, investments, loans, members
 from foyer.services.context import AppContext
 
@@ -88,6 +89,7 @@ class _Holding:
     zones: dict[Zone, int]
     asset_classes: dict[AssetClass, int]
     purchase_price_cents: int | None = None
+    ownership: tuple[int, int] | None = None  # basis points; None is 50/50
 
 
 # Fictitious figures and allocations, those of the mockup (docs/maquette).
@@ -137,6 +139,7 @@ _INVESTMENTS: tuple[_Holding, ...] = (
         {"france": 10_000},
         {"real_estate": 10_000},
         purchase_price_cents=24_000_000,
+        ownership=(3_700, 6_300),
     ),
     _Holding(
         "CTO Maëlys",
@@ -194,6 +197,10 @@ def seed(ctx: AppContext) -> None:
     _seed_loans(ctx)
 
 
+def _shares(ids: list[int], basis_points: tuple[int, int]) -> list[Share]:
+    return [Share(member_id=m, share_bp=bp) for m, bp in zip(ids, basis_points, strict=True)]
+
+
 def _seed_loans(ctx: AppContext) -> None:
     today = investments.today(ctx)
     with ctx.db.begin() as db:
@@ -227,6 +234,7 @@ def _seed_investments(ctx: AppContext) -> None:
                 zones=item.zones,
                 asset_classes=item.asset_classes,
                 purchase_price_cents=item.purchase_price_cents,
+                ownership=None if item.ownership is None else _shares(ids, item.ownership),
             )
             row = investments.add_investment(db, data, _month_day(today, len(values) - 1))
             for index, value in enumerate(values[1:], start=1):

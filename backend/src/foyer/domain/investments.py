@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal, get_args
 
-from foyer.domain.budget import share_bp, split
+from foyer.domain.budget import share_bp
+from foyer.domain.member_view import HALF_BP, first_parts
 
 InvestmentType = Literal[
     "pea", "livret", "assurance_vie", "cto", "scpi", "crypto", "real_estate", "other"
@@ -39,6 +40,12 @@ class Holding:
     monthly_contribution_cents: int
     zones: Mapping[Zone, int] = field(default_factory=dict)
     asset_classes: Mapping[AssetClass, int] = field(default_factory=dict)
+    first_bp: int = HALF_BP  # share of the first member in a common holding
+
+    def bp_of(self, index: int) -> int:
+        """What the member at `index` owns, in basis points."""
+        first = self.first_bp if self.owner is None else (FULL_BP if self.owner == 0 else 0)
+        return first if index == 0 else FULL_BP - first
 
 
 @dataclass(frozen=True)
@@ -68,7 +75,7 @@ class Breakdown:
     total: Amounts
     by_type: list[tuple[InvestmentType, Amounts]]  # types in use only
     by_owner: tuple[Amounts, Amounts, Amounts]  # first, second, common
-    members: tuple[Amounts, Amounts]  # own plus half of the common ones
+    members: tuple[Amounts, Amounts]  # own plus their share of the common ones
     exposure: Exposure
     member_exposure: tuple[Exposure, Exposure]
 
@@ -126,43 +133,43 @@ def _exposure(total: int, weighted: Sequence[tuple[int, Holding]]) -> Exposure:
 def breakdown(holdings: Sequence[Holding]) -> Breakdown:
     """Totals by type, by owner and per member.
 
-    The common total is halved once, so the members always add up to the total and the
-    first one receives the remaining cent.
+    The members always add up to the total; the first one receives the remaining cent.
     """
     total_value = sum(item.value_cents for item in holdings)
     first, second, common = (
         _sum([item for item in holdings if item.owner == owner], total_value)
         for owner in (0, 1, None)
     )
-    values = split(common.value_cents, "equal")
-    monthly = split(common.monthly_contribution_cents, "equal")
-    member_first, member_second = (
-        Amounts(
-            own.value_cents + values[index],
-            own.monthly_contribution_cents + monthly[index],
-            share_bp(own.value_cents + values[index], total_value),
+    values, monthly = (
+        sum(part.cents for part in first_parts([(amount, item.bp_of(0)) for item, amount in pairs]))
+        for pairs in (
+            [(item, item.value_cents) for item in holdings],
+            [(item, item.monthly_contribution_cents) for item in holdings],
         )
-        for index, own in enumerate((first, second))
+    )
+    total = _sum(holdings, total_value)
+    member_first, member_second = (
+        Amounts(value, contribution, share_bp(value, total_value))
+        for value, contribution in (
+            (values, monthly),
+            (total.value_cents - values, total.monthly_contribution_cents - monthly),
+        )
     )
     by_type = []
     for kind in TYPES:
         matching = [item for item in holdings if item.type == kind]
         if matching:
             by_type.append((kind, _sum(matching, total_value)))
-    # Weights are doubled so that a common holding counts for exactly half.
+    # Weights are in cents times basis points, so that no share is rounded.
     first_exposure, second_exposure = (
         _exposure(
             member.value_cents,
-            [
-                (item.value_cents * (2 if item.owner == index else 1), item)
-                for item in holdings
-                if item.owner in (index, None)
-            ],
+            [(item.value_cents * item.bp_of(index), item) for item in holdings],
         )
         for index, member in enumerate((member_first, member_second))
     )
     return Breakdown(
-        total=_sum(holdings, total_value),
+        total=total,
         by_type=by_type,
         by_owner=(first, second, common),
         members=(member_first, member_second),
