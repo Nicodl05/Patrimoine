@@ -1,0 +1,7 @@
+libelle;categorie;type;portee;personne;montant;frequence
+Bon;Transport;EXPENSE;COMMON;;10;MONTHLY
+Sans personne;Transport;EXPENSE;INDIVIDUAL;;10;MONTHLY
+Montant;Transport;EXPENSE;COMMON;;1.234,5;MONTHLY
+Type;Transport;DEBT;COMMON;;1;WEEKLY
+Mauvaise box;Revenus;EXPENSE;COMMON;;1;MONTHLY
+;Transport;EXPENSE;COMMON;;1;MONTHLY

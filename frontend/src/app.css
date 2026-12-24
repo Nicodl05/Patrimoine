@@ -1,0 +1,256 @@
+@import 'tailwindcss';
+
+/*
+ * Colours of docs/CHARTE.md §2, one declaration each: light-dark(light shade, dark shade).
+ * The active shade follows color-scheme, set by the device or by data-theme.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#f4f5fa, #10131a);
+  --card: light-dark(#ffffff, #191d27);
+  --soft: light-dark(#eceef6, #232836);
+  --line: light-dark(#dde1ec, #2c3242);
+  --text: light-dark(#171b28, #f1f3f9);
+  --muted: light-dark(#5a6278, #a3abbf);
+  --accent: light-dark(#3f51c9, #9dadff);
+  --on-accent: light-dark(#ffffff, #12162b);
+  --ok: light-dark(#17734a, #6fd6a0);
+  --warn: light-dark(#8a5a00, #f2be5c);
+  --bad: light-dark(#b3322c, #ff8c86);
+
+  /* Box colours: for shapes, never for text. */
+  --box-1: light-dark(#4a5fd6, #8093f5);
+  --box-2: light-dark(#1f8f6e, #5cc8a6);
+  --box-3: light-dark(#c07a12, #f2b45a);
+  --box-4: light-dark(#8d4cc4, #c58cf0);
+  --box-5: light-dark(#c9436b, #f08aa8);
+  --box-6: light-dark(#1c81b5, #5dbbe8);
+  --box-7: light-dark(#b8552a, #e58b5e);
+  --box-8: light-dark(#6f831b, #b5c95f);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Figtree Variable', ui-sans-serif, sans-serif;
+}
+
+/* Phone below 640px, tablet 640 to 1024px, desktop above. */
+@theme {
+  --breakpoint-lg: 64.0625rem;
+  --breakpoint-xl: 74rem;
+  --breakpoint-3xl: 100rem;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+    /* Room taken by the remainder bar, so floating things sit above it. */
+    --bar-h: 0px;
+  }
+
+  html:has(.rest-bar) {
+    --bar-h: 7rem;
+  }
+
+  html {
+    scroll-padding-block: 1rem calc(var(--bar-h) + 6rem);
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[18px] border border-line bg-card p-5;
+  }
+
+  /* Card titles use the body face, 16 to 17px. */
+  .card-title {
+    @apply font-sans text-[1.0625rem] font-semibold;
+  }
+
+  .field {
+    @apply min-h-11 w-full min-w-0 rounded-xl border border-line bg-card px-3 text-text
+      focus-visible:border-accent focus-visible:outline-offset-[-1px] aria-invalid:border-bad
+      aria-invalid:text-bad;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl
+      border px-4 font-semibold transition-colors disabled:cursor-default disabled:opacity-40;
+  }
+
+  .btn-primary {
+    @apply border-accent bg-accent text-on-accent;
+  }
+
+  .btn-secondary {
+    @apply border-line bg-transparent hover:bg-soft;
+  }
+
+  .btn-quiet {
+    @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl text-muted
+      transition-colors hover:text-text;
+  }
+
+  .btn-icon {
+    @apply inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl
+      text-muted transition-colors hover:bg-soft hover:text-text;
+  }
+
+  /* All choices visible; the selected one has an accent border and a light tint. */
+  .choice {
+    @apply relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2
+      rounded-xl border border-line bg-card px-4 text-center transition-colors
+      has-checked:border-accent has-checked:bg-accent/10 has-focus-visible:outline-2
+      has-focus-visible:outline-accent;
+  }
+
+  /* Invisible but clickable over its whole button. */
+  .cover {
+    @apply absolute inset-0 size-full cursor-pointer appearance-none rounded-xl opacity-0;
+  }
+
+  /* Box colours: CSS classes, because the CSP forbids style attributes. */
+  .c-indigo,
+  .c-gray {
+    --c: var(--box-1);
+  }
+
+  .c-green,
+  .c-teal {
+    --c: var(--box-2);
+  }
+
+  .c-orange {
+    --c: var(--box-3);
+  }
+
+  .c-violet,
+  .c-fuchsia {
+    --c: var(--box-4);
+  }
+
+  .c-pink,
+  .c-red {
+    --c: var(--box-5);
+  }
+
+  .c-blue,
+  .c-cyan,
+  .c-slate {
+    --c: var(--box-6);
+  }
+
+  .c-amber,
+  .c-brown {
+    --c: var(--box-7);
+  }
+
+  .c-lime {
+    --c: var(--box-8);
+  }
+
+  .c-accent {
+    --c: var(--accent);
+  }
+
+  .c-ok {
+    --c: var(--ok);
+  }
+
+  .c-muted {
+    --c: var(--muted);
+  }
+
+  .figure {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  /* Short entrances for charts. */
+  .rise {
+    animation: rise 300ms ease-out both;
+  }
+
+  .grow {
+    transform-origin: left;
+    animation: grow 300ms ease-out both;
+    transition: width 300ms ease-out;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes grow {
+    from {
+      scale: 0 1;
+    }
+  }
+
+  /* Bottom sheet on phones, centred dialog from 640px. */
+  .sheet {
+    @apply m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-[18px] border
+      border-line bg-card p-0 text-text sm:m-auto sm:max-w-md sm:rounded-[18px];
+    transition: translate 200ms ease-out;
+  }
+
+  .sheet::backdrop {
+    background: color-mix(in srgb, var(--bg) 75%, transparent);
+  }
+
+  @starting-style {
+    .sheet[open] {
+      translate: 0 2rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
