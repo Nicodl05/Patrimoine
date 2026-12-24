@@ -1,31 +1,46 @@
 """Investments entered by hand: validated writes and the computed portfolio.
 
-The value of an investment is always the one of its latest snapshot. Deletions are
-soft, for undo; old ones are purged at startup.
+The value of an investment is the sum of its holding lines when it has some, else the
+one typed by hand; either way it is recorded in dated snapshots. Deletions are soft,
+for undo; old ones are purged at startup.
 """
 
+import logging
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date
-from typing import cast
+from decimal import Decimal
+from typing import Literal, cast
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from foyer.db.models import Investment, InvestmentSnapshot, Member
+from foyer.db.models import (
+    Investment,
+    InvestmentLine,
+    InvestmentSnapshot,
+    Loan,
+    LoanSnapshot,
+    Member,
+)
+from foyer.domain import holdings as line_rules
 from foyer.domain import investments as rules
+from foyer.domain import net_worth
 from foyer.domain.budget import share_bp
 from foyer.importers.budget_csv import ODD_SPACES
 from foyer.services.budget import UNDO_RETENTION, MemberView, check_text, check_undoable
 from foyer.services.context import AppContext
 from foyer.services.errors import ConflictError, InvalidInputError, NotFoundError
 
+logger = logging.getLogger(__name__)
+
 NAME_MAX = 80
 NOTE_MAX = 500
 FIRST_DATE = date(2000, 1, 1)
 # Days of the history are those of the household, not UTC ones.
 TIMEZONE = ZoneInfo("Europe/Paris")
+TYPES_WITHOUT_LINES = ("livret", "real_estate")
 
 
 @dataclass(frozen=True)
@@ -41,6 +56,7 @@ class InvestmentData:
     # Basis points per bucket. None stands for the default of the type.
     zones: dict[rules.Zone, int] | None = None
     asset_classes: dict[rules.AssetClass, int] | None = None
+    purchase_price_cents: int | None = None  # properties only
 
 
 @dataclass(frozen=True)
@@ -50,10 +66,83 @@ class SnapshotView:
 
 
 @dataclass(frozen=True)
+class LineView:
+    id: int
+    kind: line_rules.LineKind
+    name: str
+    isin: str | None
+    quantity: str | None
+    unit_cost: str | None
+    last_price: str | None
+    price_date: date | None
+    price_source: line_rules.PriceSource | None
+    cash_cents: int | None
+    value_cents: int
+    cost_cents: int | None  # securities only, like the gain
+    gain_cents: int | None
+    gain_bp: int | None  # None without a cost
+
+
+@dataclass(frozen=True)
 class InvestmentView(InvestmentData):
     id: int = 0
     share_bp: int = 0
     history: tuple[SnapshotView, ...] = ()
+    wealth_class: net_worth.WealthClass = "other"
+    lines: tuple[LineView, ...] = ()  # securities first, cash last
+    gain_cents: int | None = None  # over the securities
+    gain_bp: int | None = None
+
+
+@dataclass(frozen=True)
+class LoanView:
+    id: int
+    name: str
+    owner_id: int | None
+    remaining_cents: int
+    monthly_payment_cents: int | None
+    note: str
+    history: tuple[SnapshotView, ...]
+
+
+@dataclass(frozen=True)
+class WealthHolding:
+    kind: Literal["investment", "loan"]
+    id: int
+    name: str
+    owner_id: int | None
+    value_cents: int
+    share_bp: int | None
+    change_cents: int | None
+    is_new: bool
+
+
+@dataclass(frozen=True)
+class ClassView:
+    wealth_class: net_worth.WealthClass
+    value_cents: int
+    share_bp: int | None
+    change_cents: int | None
+    new_count: int
+    holdings: list[WealthHolding]
+
+
+@dataclass(frozen=True)
+class MemberWorthView(net_worth.MemberWorth):
+    member_id: int
+
+
+@dataclass(frozen=True)
+class WealthView:
+    assets_cents: int
+    debt_cents: int
+    net_cents: int
+    debt_share_bp: int | None
+    change_cents: int | None
+    new_count: int
+    comparable_from: str | None
+    classes: list[ClassView]
+    members: list[MemberWorthView]
 
 
 @dataclass(frozen=True)
@@ -99,6 +188,8 @@ class Portfolio:
     by_zone: list[ZoneAmounts]
     by_asset_class: list[AssetClassAmounts]
     evolution: list[rules.MonthTotal]
+    loans: list[LoanView]
+    wealth: WealthView
 
 
 def today(ctx: AppContext) -> date:
@@ -115,12 +206,187 @@ def _data(row: Investment) -> InvestmentData:
         note=row.note,
         zones=cast("dict[rules.Zone, int]", dict(row.zones)),
         asset_classes=cast("dict[rules.AssetClass, int]", dict(row.asset_classes)),
+        purchase_price_cents=row.purchase_price_cents,
+    )
+
+
+def live_lines(db: Session, investment_id: int) -> list[InvestmentLine]:
+    query = select(InvestmentLine).where(
+        InvestmentLine.investment_id == investment_id, InvestmentLine.deleted_at.is_(None)
+    )
+    # "security" sorts after "cash": descending order puts the cash last.
+    return list(db.scalars(query.order_by(InvestmentLine.kind.desc(), InvestmentLine.id)))
+
+
+def line_amounts(row: InvestmentLine) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
+    """Quantity, unit cost and last price; None for one that cannot be read."""
+    return (
+        line_rules.stored_decimal(row.quantity, line_rules.QUANTITY_PLACES),
+        line_rules.stored_decimal(row.unit_cost, line_rules.PRICE_PLACES),
+        line_rules.stored_decimal(row.last_price, line_rules.PRICE_PLACES),
+    )
+
+
+def line_is_readable(row: InvestmentLine) -> bool:
+    return row.kind == "cash" or None not in line_amounts(row)
+
+
+def line_value_cents(row: InvestmentLine) -> int:
+    """A security whose quantity or price cannot be read counts for 0."""
+    if row.kind == "cash":
+        return row.cash_cents or 0
+    quantity, _, price = line_amounts(row)
+    if quantity is None or price is None:
+        return 0
+    return line_rules.amount_cents(quantity, price)
+
+
+def _line_view(row: InvestmentLine) -> LineView:
+    value = line_value_cents(row)
+    cost = gain = None
+    quantity, unit_cost, last_price = line_amounts(row)
+    if quantity is not None and unit_cost is not None and last_price is not None:
+        cost = line_rules.amount_cents(quantity, unit_cost)
+        gain = value - cost
+    elif row.kind != "cash":
+        logger.warning("Holding line %s has an unreadable quantity or price", row.id)
+    return LineView(
+        id=row.id,
+        kind=cast("line_rules.LineKind", row.kind),
+        name=row.name,
+        isin=row.isin,
+        quantity=None if quantity is None else row.quantity,
+        unit_cost=None if unit_cost is None else row.unit_cost,
+        last_price=None if last_price is None else row.last_price,
+        price_date=row.price_date,
+        price_source=cast("line_rules.PriceSource | None", row.price_source),
+        cash_cents=row.cash_cents,
+        value_cents=value,
+        cost_cents=cost,
+        gain_cents=gain,
+        gain_bp=None if gain is None or cost is None else line_rules.gain_bp(gain, cost),
+    )
+
+
+def _investment_view(
+    db: Session, row: Investment, total: int, history: list[tuple[date, int]]
+) -> InvestmentView:
+    lines = tuple(_line_view(line) for line in live_lines(db, row.id))
+    costs = [line.cost_cents for line in lines if line.cost_cents is not None]
+    gain = sum(line.gain_cents or 0 for line in lines) if costs else None
+    return InvestmentView(
+        **asdict(_data(row)),
+        id=row.id,
+        share_bp=share_bp(row.value_cents, total),
+        history=tuple(SnapshotView(*point) for point in history),
+        wealth_class=net_worth.class_of(cast("rules.InvestmentType", row.type)),
+        lines=lines,
+        gain_cents=gain,
+        gain_bp=None if gain is None else line_rules.gain_bp(gain, sum(costs)),
+    )
+
+
+def _loans(db: Session) -> list[LoanView]:
+    histories: dict[int, list[SnapshotView]] = {}
+    for item in db.scalars(select(LoanSnapshot).order_by(LoanSnapshot.on_date)):
+        histories.setdefault(item.loan_id, []).append(
+            SnapshotView(item.on_date, item.remaining_cents)
+        )
+    query = select(Loan).where(Loan.deleted_at.is_(None)).order_by(Loan.id)
+    return [
+        LoanView(
+            id=row.id,
+            name=row.name,
+            owner_id=row.owner_id,
+            remaining_cents=row.remaining_cents,
+            monthly_payment_cents=row.monthly_payment_cents,
+            note=row.note,
+            history=tuple(histories.get(row.id, ())),
+        )
+        for row in db.scalars(query)
+    ]
+
+
+def _wealth(
+    ids: list[int],
+    rows: list[Investment],
+    histories: dict[int, list[tuple[date, int]]],
+    loans: list[LoanView],
+    day: date,
+) -> WealthView:
+    def owner(owner_id: int | None) -> int | None:
+        return None if owner_id is None else ids.index(owner_id)
+
+    positions = [
+        net_worth.Position(
+            row.id,
+            net_worth.class_of(cast("rules.InvestmentType", row.type)),
+            owner(row.owner_id),
+            row.value_cents,
+            histories[row.id],
+        )
+        for row in rows
+    ]
+    positions += [
+        net_worth.Position(
+            loan.id,
+            "loan",
+            owner(loan.owner_id),
+            loan.remaining_cents,
+            [(point.date, point.value_cents) for point in loan.history],
+        )
+        for loan in loans
+    ]
+    result = net_worth.summarise(positions, day)
+    names = {("investment", row.id): (row.name, row.owner_id) for row in rows}
+    names |= {("loan", loan.id): (loan.name, loan.owner_id) for loan in loans}
+    classes = []
+    for group in result.classes:
+        kind: Literal["investment", "loan"] = (
+            "loan" if group.wealth_class == "loan" else "investment"
+        )
+        classes.append(
+            ClassView(
+                wealth_class=group.wealth_class,
+                value_cents=group.value_cents,
+                share_bp=group.share_bp,
+                change_cents=group.change_cents,
+                new_count=group.new_count,
+                holdings=[
+                    WealthHolding(
+                        kind=kind,
+                        name=names[kind, item.id][0],
+                        owner_id=names[kind, item.id][1],
+                        **asdict(item),
+                    )
+                    for item in group.positions
+                ],
+            )
+        )
+    return WealthView(
+        assets_cents=result.assets_cents,
+        debt_cents=result.debt_cents,
+        net_cents=result.net_cents,
+        debt_share_bp=result.debt_share_bp,
+        change_cents=result.change_cents,
+        new_count=result.new_count,
+        comparable_from=result.comparable_from,
+        classes=classes,
+        members=[
+            MemberWorthView(member_id=member, **asdict(worth))
+            for member, worth in zip(ids, result.members, strict=True)
+        ],
     )
 
 
 def _history(db: Session, investment_id: int) -> list[InvestmentSnapshot]:
     query = select(InvestmentSnapshot).where(InvestmentSnapshot.investment_id == investment_id)
     return list(db.scalars(query.order_by(InvestmentSnapshot.on_date)))
+
+
+def latest_day(db: Session, investment_id: int) -> date:
+    """Day of the latest snapshot; every investment has at least one."""
+    return _history(db, investment_id)[-1].on_date
 
 
 def _zones(exposure: rules.Exposure) -> list[ZoneAmounts]:
@@ -134,7 +400,7 @@ def _asset_classes(exposure: rules.Exposure) -> list[AssetClassAmounts]:
     ]
 
 
-def _portfolio(db: Session, day: date) -> Portfolio:
+def read_portfolio(db: Session, day: date) -> Portfolio:
     members = list(db.scalars(select(Member).order_by(Member.id)))
     ids = [member.id for member in members]
     query = select(Investment).where(Investment.deleted_at.is_(None)).order_by(Investment.id)
@@ -156,16 +422,13 @@ def _portfolio(db: Session, day: date) -> Portfolio:
             for row in rows
         ]
     )
+    loans = _loans(db)
     return Portfolio(
+        loans=loans,
+        wealth=_wealth(ids, rows, histories, loans, day),
         members=[MemberView(m.id, m.name, m.color) for m in members],
         investments=[
-            InvestmentView(
-                **asdict(_data(row)),
-                id=row.id,
-                share_bp=share_bp(row.value_cents, result.total.value_cents),
-                history=tuple(SnapshotView(*point) for point in histories[row.id]),
-            )
-            for row in rows
+            _investment_view(db, row, result.total.value_cents, histories[row.id]) for row in rows
         ],
         total_value_cents=result.total.value_cents,
         total_monthly_contribution_cents=result.total.monthly_contribution_cents,
@@ -193,10 +456,10 @@ def _portfolio(db: Session, day: date) -> Portfolio:
 
 def portfolio(ctx: AppContext) -> Portfolio:
     with ctx.db.begin() as db:
-        return _portfolio(db, today(ctx))
+        return read_portfolio(db, today(ctx))
 
 
-def _investment(db: Session, investment_id: int) -> Investment:
+def get_investment(db: Session, investment_id: int) -> Investment:
     row = db.get(Investment, investment_id)
     if row is None or row.deleted_at is not None:
         raise NotFoundError
@@ -219,11 +482,13 @@ def _normalise(db: Session, data: InvestmentData) -> InvestmentData:
         raise InvalidInputError("Ce membre n'existe pas", "owner_id")
     asset_classes = data.asset_classes
     if asset_classes is None:
-        asset_classes = {"real_estate": rules.FULL_BP} if data.type == "scpi" else {}
+        property_like = data.type in ("scpi", "real_estate")
+        asset_classes = {"real_estate": rules.FULL_BP} if property_like else {}
     return replace(
         data,
         name=name,
         note=note,
+        purchase_price_cents=data.purchase_price_cents if data.type == "real_estate" else None,
         zones=_allocation(data.zones or {}, "zones"),
         asset_classes=_allocation(asset_classes, "asset_classes"),
     )
@@ -238,6 +503,7 @@ def _apply(row: Investment, data: InvestmentData) -> None:
     row.note = data.note
     row.zones = cast("dict[str, int]", dict(data.zones or {}))
     row.asset_classes = cast("dict[str, int]", dict(data.asset_classes or {}))
+    row.purchase_price_cents = data.purchase_price_cents
 
 
 def record(db: Session, investment_id: int, day: date, value_cents: int) -> None:
@@ -266,7 +532,7 @@ def add_investment(db: Session, data: InvestmentData, day: date) -> Investment:
 def create(ctx: AppContext, data: InvestmentData) -> tuple[int, Portfolio]:
     with ctx.db.begin() as db:
         row = add_investment(db, data, today(ctx))
-        return row.id, _portfolio(db, today(ctx))
+        return row.id, read_portfolio(db, today(ctx))
 
 
 def update(
@@ -274,21 +540,27 @@ def update(
 ) -> tuple[int, Portfolio]:
     """Apply a partial change; a new value is recorded in today's snapshot."""
     with ctx.db.begin() as db:
-        row = _investment(db, investment_id)
+        row = get_investment(db, investment_id)
         previous = row.value_cents
-        _apply(row, _normalise(db, replace(_data(row), **changes)))  # type: ignore[arg-type]
+        data = _normalise(db, replace(_data(row), **changes))  # type: ignore[arg-type]
+        if live_lines(db, row.id):
+            if data.value_cents != previous:
+                raise InvalidInputError("La valeur vient des lignes : modifiez-les", "value_cents")
+            if data.type in TYPES_WITHOUT_LINES:
+                raise InvalidInputError("Ce type ne peut pas avoir de lignes", "type")
+        _apply(row, data)
         db.flush()
         if row.value_cents != previous:
             record(db, row.id, today(ctx), row.value_cents)
-        return row.id, _portfolio(db, today(ctx))
+        return row.id, read_portfolio(db, today(ctx))
 
 
 def soft_delete(ctx: AppContext, investment_id: int) -> tuple[int, Portfolio]:
     with ctx.db.begin() as db:
-        row = _investment(db, investment_id)
+        row = get_investment(db, investment_id)
         row.deleted_at = ctx.clock()
         db.flush()
-        return row.id, _portfolio(db, today(ctx))
+        return row.id, read_portfolio(db, today(ctx))
 
 
 def restore(ctx: AppContext, investment_id: int) -> tuple[int, Portfolio]:
@@ -300,10 +572,18 @@ def restore(ctx: AppContext, investment_id: int) -> tuple[int, Portfolio]:
             check_undoable(row.deleted_at, ctx.clock())
             row.deleted_at = None
             db.flush()
-        return row.id, _portfolio(db, today(ctx))
+        return row.id, read_portfolio(db, today(ctx))
+
+
+def _check_history_edit(db: Session, row: Investment, day: date) -> None:
+    """With lines, only the days before the latest snapshot can be corrected."""
+    if live_lines(db, row.id) and day >= _history(db, row.id)[-1].on_date:
+        raise ConflictError("La valeur actuelle vient des lignes : modifiez-les")
 
 
 def _follow_latest(db: Session, row: Investment) -> None:
+    if live_lines(db, row.id):
+        return
     row.value_cents = _history(db, row.id)[-1].value_cents
     db.flush()
 
@@ -315,29 +595,33 @@ def set_snapshot(
     if not FIRST_DATE <= day <= today(ctx):
         raise InvalidInputError("La date doit être comprise entre 2000 et aujourd'hui", "date")
     with ctx.db.begin() as db:
-        row = _investment(db, investment_id)
+        row = get_investment(db, investment_id)
+        _check_history_edit(db, row, day)
         record(db, row.id, day, value_cents)
         _follow_latest(db, row)
-        return row.id, _portfolio(db, today(ctx))
+        return row.id, read_portfolio(db, today(ctx))
 
 
 def delete_snapshot(ctx: AppContext, investment_id: int, day: date) -> tuple[int, Portfolio]:
     with ctx.db.begin() as db:
-        row = _investment(db, investment_id)
+        row = get_investment(db, investment_id)
         history = _history(db, row.id)
         item = next((item for item in history if item.on_date == day), None)
         if item is None:
             raise NotFoundError
         if len(history) == 1:
             raise ConflictError("Un placement doit garder au moins une valeur dans son historique")
+        _check_history_edit(db, row, day)
         db.delete(item)
         db.flush()
         _follow_latest(db, row)
-        return row.id, _portfolio(db, today(ctx))
+        return row.id, read_portfolio(db, today(ctx))
 
 
 def startup_purge(ctx: AppContext) -> None:
-    """Drop what was deleted too long ago to be undone; snapshots cascade."""
+    """Drop what was deleted too long ago to be undone; snapshots and lines cascade."""
     limit = ctx.clock() - UNDO_RETENTION
     with ctx.db.begin() as db:
         db.execute(delete(Investment).where(Investment.deleted_at <= limit))
+        db.execute(delete(InvestmentLine).where(InvestmentLine.deleted_at <= limit))
+        db.execute(delete(Loan).where(Loan.deleted_at <= limit))

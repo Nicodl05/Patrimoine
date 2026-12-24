@@ -91,7 +91,7 @@
         {onkeydown}
       />
       <input
-        class="field text-right tabular-nums"
+        class="field text-right"
         bind:this={amountField}
         bind:value={amount}
         aria-label={fr.budget.amount}

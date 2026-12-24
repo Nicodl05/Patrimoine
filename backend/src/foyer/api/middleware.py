@@ -28,8 +28,9 @@ SECURITY_HEADERS = {
 }
 # Declared sizes are refused here; FastAPI's router limit covers chunked bodies.
 MAX_BODY_BYTES = 16 * 1024
-# The CSV budget import carries a whole file.
+# The CSV imports carry a whole file.
 IMPORT_PATH = "/api/budget/import"
+BROKER_IMPORT_PATH = "/api/investments/import"
 IMPORT_MAX_BODY_BYTES = 512 * 1024
 
 
@@ -120,7 +121,7 @@ class SecurityMiddleware:
             return problem(403, "Origine refusée")
         has_body = headers.get("content-length", "0") != "0" or "transfer-encoding" in headers
         length = headers.get("content-length", "0")
-        is_import = scope["path"].startswith(f"{IMPORT_PATH}/")
+        is_import = scope["path"].startswith((f"{IMPORT_PATH}/", f"{BROKER_IMPORT_PATH}/"))
         limit = IMPORT_MAX_BODY_BYTES if is_import else MAX_BODY_BYTES
         if not length.isdigit() or int(length) > limit:
             return problem(413)

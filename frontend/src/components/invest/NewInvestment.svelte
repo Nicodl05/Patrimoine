@@ -7,13 +7,18 @@
   import SaveStatus from '../budget/SaveStatus.svelte';
   import TypeAndOwner from './TypeAndOwner.svelte';
 
-  let { members, onclose }: { members: Member[]; onclose: () => void } = $props();
+  let {
+    members,
+    onclose,
+    initialType = 'livret',
+  }: { members: Member[]; onclose: () => void; initialType?: InvestmentType } = $props();
 
   let name = $state('');
   let value = $state('');
   let monthly = $state('');
   let note = $state('');
-  let type = $state<InvestmentType>('livret');
+  let type = $state<InvestmentType>((() => initialType)());
+  let purchase = $state('');
   let ownerId = $state<number | null>(null);
   let error = $state('');
   let busy = $state(false);
@@ -28,8 +33,14 @@
     event.preventDefault();
     const value_cents = parseAmount(value);
     const monthly_contribution_cents = monthly.trim() ? parseAmount(monthly) : 0;
+    const bought = type === 'real_estate' && purchase.trim();
+    const purchase_price_cents = bought ? parseAmount(purchase) : null;
     if (!name.trim()) error = fr.budget.nameRequired;
-    else if (value_cents === null || monthly_contribution_cents === null)
+    else if (
+      value_cents === null ||
+      monthly_contribution_cents === null ||
+      (bought && purchase_price_cents === null)
+    )
       error = fr.budget.invalidAmount;
     else if (!busy) {
       error = '';
@@ -41,6 +52,7 @@
         value_cents,
         monthly_contribution_cents,
         note: note.trim(),
+        purchase_price_cents,
       });
       busy = false;
       if (result.ok) onclose();
@@ -91,6 +103,18 @@
     ontype={(next: InvestmentType) => (type = next)}
     onowner={(next: number | null) => (ownerId = next)}
   />
+  {#if type === 'real_estate'}
+    <label class="grid gap-1 text-sm text-muted">
+      {fr.wealth.purchasePrice}
+      <input
+        class="field text-right"
+        bind:value={purchase}
+        inputmode="decimal"
+        maxlength="20"
+        autocomplete="off"
+      />
+    </label>
+  {/if}
   <label class="grid gap-1 text-sm text-muted">
     {fr.invest.note}
     <textarea class="field py-2" rows="2" maxlength="500" bind:value={note}></textarea>

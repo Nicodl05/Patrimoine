@@ -149,7 +149,7 @@ export interface ImportResult {
 }
 
 export type InvestmentType =
-  'pea' | 'livret' | 'assurance_vie' | 'cto' | 'scpi' | 'crypto' | 'other';
+  'pea' | 'livret' | 'assurance_vie' | 'cto' | 'scpi' | 'crypto' | 'real_estate' | 'other';
 
 export type Zone = 'france' | 'europe_ex_france' | 'usa' | 'asia_pacific' | 'emerging' | 'other';
 export type AssetClass = 'equity' | 'real_estate' | 'bonds' | 'euro_fund' | 'cash' | 'other';
@@ -175,6 +175,117 @@ export interface Investment {
   asset_classes: Allocation<AssetClass>;
   share_bp: number;
   history: Snapshot[];
+  purchase_price_cents: number | null;
+  wealth_class: WealthClass;
+  lines: HoldingLine[];
+  gain_cents: number | null;
+  gain_bp: number | null;
+}
+
+export type WealthClass =
+  'cash' | 'pea' | 'cto' | 'scpi' | 'real_estate' | 'crypto' | 'assurance_vie' | 'other' | 'loan';
+export type LineKind = 'security' | 'cash';
+
+/** Quantities and prices are exact decimal texts. */
+export interface HoldingLine {
+  id: number;
+  kind: LineKind;
+  name: string;
+  isin: string | null;
+  quantity: string | null;
+  unit_cost: string | null;
+  last_price: string | null;
+  price_date: string | null;
+  price_source: 'manual' | 'csv' | null;
+  cash_cents: number | null;
+  value_cents: number;
+  cost_cents: number | null;
+  gain_cents: number | null;
+  gain_bp: number | null;
+}
+
+export interface Loan {
+  id: number;
+  name: string;
+  owner_id: number | null;
+  remaining_cents: number;
+  monthly_payment_cents: number | null;
+  note: string;
+  history: Snapshot[];
+}
+
+export interface WealthHolding {
+  kind: 'investment' | 'loan';
+  id: number;
+  name: string;
+  owner_id: number | null;
+  value_cents: number;
+  share_bp: number | null;
+  change_cents: number | null;
+  is_new: boolean;
+}
+
+export interface WealthClassSummary {
+  wealth_class: WealthClass;
+  value_cents: number;
+  share_bp: number | null;
+  change_cents: number | null;
+  new_count: number;
+  holdings: WealthHolding[];
+}
+
+export interface Wealth {
+  assets_cents: number;
+  debt_cents: number;
+  net_cents: number;
+  debt_share_bp: number | null;
+  change_cents: number | null;
+  new_count: number;
+  comparable_from: string | null;
+  classes: WealthClassSummary[];
+  members: { member_id: number; assets_cents: number; debt_cents: number; net_cents: number }[];
+}
+
+export interface BrokerRow {
+  line_number: number;
+  name: string;
+  isin: string;
+  quantity: string | null;
+  unit_cost: string | null;
+  last_price: string | null;
+  value_cents: number | null;
+  status: 'new' | 'changed' | 'unchanged' | 'error';
+  line_id: number | null;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface BrokerPreview {
+  valid: boolean;
+  errors: string[];
+  rows: BrokerRow[];
+  absent: {
+    line_id: number;
+    name: string;
+    isin: string;
+    quantity: string;
+    value_cents: number;
+  }[];
+  price_date: string;
+  new_count: number;
+  changed_count: number;
+  unchanged_count: number;
+  current_value_cents: number;
+  new_value_cents: number;
+  replaces_manual_value: boolean;
+}
+
+export interface BrokerResult {
+  created_count: number;
+  updated_count: number;
+  unchanged_count: number;
+  removed_line_ids: number[];
+  portfolio: Portfolio;
 }
 
 export interface Amounts {
@@ -198,6 +309,8 @@ export interface Portfolio {
     share_bp: number;
   }[];
   evolution: { month: string; total_cents: number }[];
+  loans: Loan[];
+  wealth: Wealth;
 }
 
 export interface PortfolioChange {
@@ -216,5 +329,6 @@ export type InvestmentPatch = Partial<
     | 'note'
     | 'zones'
     | 'asset_classes'
+    | 'purchase_price_cents'
   >
 >;

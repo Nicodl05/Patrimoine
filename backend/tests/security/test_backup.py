@@ -186,7 +186,7 @@ def newer_migrations(tmp_path: Path) -> Path:
     (target / "versions" / "9001_test.py").write_text(
         "from alembic import op\n"
         "revision = '9001'\n"
-        "down_revision = '0005'\n"
+        "down_revision = '0007'\n"
         "def upgrade() -> None:\n"
         "    op.execute('CREATE TABLE extra (id INTEGER PRIMARY KEY)')\n"
     )

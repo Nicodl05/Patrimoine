@@ -2,25 +2,65 @@
   import { onMount } from 'svelte';
   import Amount from '../components/Amount.svelte';
   import BottomSheet from '../components/BottomSheet.svelte';
-  import SaveStatus from '../components/budget/SaveStatus.svelte';
   import UndoToast from '../components/budget/UndoToast.svelte';
   import Donut from '../components/charts/Donut.svelte';
-  import IconTile from '../components/IconTile.svelte';
   import Evolution from '../components/invest/Evolution.svelte';
-  import InvestmentRow from '../components/invest/InvestmentRow.svelte';
   import InvestmentSheet from '../components/invest/InvestmentSheet.svelte';
   import NewInvestment from '../components/invest/NewInvestment.svelte';
-  import PageHeader from '../components/PageHeader.svelte';
+  import BrokerImport from '../components/wealth/BrokerImport.svelte';
+  import ClassDetail from '../components/wealth/ClassDetail.svelte';
+  import ClassList from '../components/wealth/ClassList.svelte';
+  import LineForm from '../components/wealth/LineForm.svelte';
+  import LoanBar from '../components/wealth/LoanBar.svelte';
+  import LoanForm from '../components/wealth/LoanForm.svelte';
+  import Treemap from '../components/wealth/Treemap.svelte';
+  import WealthHeader from '../components/wealth/WealthHeader.svelte';
   import { loadPortfolio, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
-  import { classTone, ownerTone, typeTone, zoneTone } from '../lib/invest';
-  import type { Pie, Portfolio, Slice } from '../lib/types';
+  import { classTone, ownerTone, zoneTone } from '../lib/invest';
+  import { readPreference, writePreference } from '../lib/storage';
+  import type {
+    HoldingLine,
+    Investment,
+    Loan,
+    Pie,
+    Portfolio,
+    Slice,
+    WealthClass,
+  } from '../lib/types';
   import { view } from '../lib/ui.svelte';
+  import { typeOfClass } from '../lib/wealth';
 
   const portfolio = $derived(store.portfolio);
   let adding = $state(false);
   let detailsOf = $state<number | null>(null);
   const detailed = $derived(portfolio?.investments.find((item) => item.id === detailsOf));
+  /** Line panel: the holder, and the line (null for a new one). */
+  let lineOf = $state<{ investment: number; line: number | null } | null>(null);
+  let importInto = $state<number | null>(null);
+  /** Loan panel: null closed, 'new', otherwise the loan. */
+  let loanOf = $state<number | 'new' | null>(null);
+  const byId = (id: number | null | undefined) =>
+    portfolio?.investments.find((item) => item.id === id);
+  const lineHolder = $derived(byId(lineOf?.investment));
+  const editedLine = $derived(lineHolder?.lines.find((line) => line.id === lineOf?.line) ?? null);
+  const importHolder = $derived(byId(importInto));
+  const editedLoan = $derived(portfolio?.loans.find((loan) => loan.id === loanOf) ?? null);
+
+  // One selection for the tiles, the list, the loan bar and the detail.
+  const CLASS_KEY = 'foyer.wealthClass';
+  let chosen = $state(readPreference(CLASS_KEY));
+  const selected = $derived<WealthClass>(
+    (
+      portfolio?.wealth.classes.find((item) => item.wealth_class === chosen) ??
+      portfolio?.wealth.classes[0]
+    )?.wealth_class ?? 'cash',
+  );
+  function pick(wealthClass: WealthClass) {
+    chosen = wealthClass;
+    writePreference(CLASS_KEY, wealthClass);
+  }
+
   /** Lit slices of each donut, by its key. */
   let lit = $state<Record<string, number[]>>({});
 
@@ -51,12 +91,6 @@
   }
 
   function rings(all: Portfolio) {
-    const byType = all.by_type.map((item) => ({
-      name: fr.invest.types[item.type],
-      cents: item.value_cents,
-      share: item.share_bp,
-      tone: typeTone(item.type),
-    }));
     const byOwner = all.by_owner.map((item) => {
       const index = all.members.findIndex((member) => member.id === item.owner_id);
       return {
@@ -79,7 +113,6 @@
       tone: classTone[item.asset_class],
     }));
     return [
-      { key: 'type', title: fr.invest.byType, ...ring(byType, all.total_value_cents) },
       { key: 'owner', title: fr.invest.byOwner, ...ring(byOwner, all.total_value_cents) },
       { key: 'zone', title: fr.invest.byZone, ...ring(byZone, all.total_value_cents) },
       { key: 'class', title: fr.invest.byClass, ...ring(byClass, all.total_value_cents) },
@@ -103,9 +136,7 @@
   }}
 />
 
-<PageHeader title={fr.nav.invest} intro={fr.invest.intro}>
-  {#snippet status()}<SaveStatus />{/snippet}
-</PageHeader>
+<WealthHeader wealth={portfolio?.wealth ?? null} />
 
 {#if !portfolio}
   {#if store.portfolioFailed}
@@ -118,34 +149,64 @@
   {:else}
     <p class="text-muted" role="status">{fr.login.loading}</p>
   {/if}
-{:else if portfolio.investments.length === 0}
-  <section class="card flex flex-col items-center gap-3 !py-16 text-center">
-    <span class="text-muted"><IconTile icon="invest" /></span>
-    <h2 class="card-title">{fr.invest.emptyTitle}</h2>
-    <p class="max-w-prose text-muted">{fr.invest.emptyBody}</p>
-    <button type="button" class="btn-primary mt-2" onclick={() => (adding = true)}>
-      {fr.invest.add}
-    </button>
-  </section>
 {:else}
-  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,17fr)]">
-    <section class="card flex min-w-0 flex-col" data-testid="invest-summary">
-      <h2 class="font-sans text-sm font-normal text-muted">{fr.invest.total}</h2>
-      <p
-        class="figure mt-1 text-[2rem] sm:text-[3.5rem] lg:max-xl:text-[2.5rem]"
-        data-testid="invest-total"
-      >
-        <Amount cents={portfolio.total_value_cents} />
-      </p>
-      <p class="mt-1 text-sm text-muted" data-testid="invest-monthly">
+  {const wealth = $derived(portfolio.wealth)}
+  <p class="mb-4 text-sm text-muted">
+    {#if wealth.assets_cents}
+      {fr.wealth.assets} <Amount cents={wealth.assets_cents} /> · {fr.wealth.areaHint}
+    {:else}
+      {fr.wealth.empty}
+    {/if}
+  </p>
+  <div
+    class={[
+      'grid grid-cols-1 items-start gap-4 lg:gap-6',
+      wealth.assets_cents > 0 && 'lg:grid-cols-[minmax(0,1fr)_280px]',
+    ]}
+  >
+    {#if wealth.assets_cents}
+      <Treemap classes={wealth.classes} {selected} onpick={pick} />
+    {/if}
+    <ClassList classes={wealth.classes} {selected} onpick={pick} />
+  </div>
+  {#if portfolio.loans.length}
+    <LoanBar
+      {wealth}
+      selected={selected === 'loan'}
+      onpick={() => {
+        pick('loan');
+      }}
+    />
+  {:else}
+    <button type="button" class="btn-quiet mt-2 underline" onclick={() => (loanOf = 'new')}>
+      {fr.wealth.addLoan}
+    </button>
+  {/if}
+  <ClassDetail
+    {portfolio}
+    {selected}
+    onadd={() => (adding = true)}
+    ondetails={(investment: Investment) => (detailsOf = investment.id)}
+    online={(investment: Investment, line: HoldingLine | null) =>
+      (lineOf = { investment: investment.id, line: line?.id ?? null })}
+    onimport={(investment: Investment) => (importInto = investment.id)}
+    onloan={(loan: Loan | null) => (loanOf = loan?.id ?? 'new')}
+  />
+
+  <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,17fr)]">
+    <section class="card flex min-w-0 flex-col" data-testid="invest-members">
+      <h2 class="card-title">{fr.invest.perMember}</h2>
+      <p class="mt-1 mb-3 text-sm text-muted" data-testid="invest-monthly">
         {fr.invest.monthly} :
         <span class="whitespace-nowrap text-text">
           <Amount cents={portfolio.total_monthly_contribution_cents} />{fr.budget.perMonth}
         </span>
       </p>
-      <h3 class="mt-auto pt-6 pb-1 text-sm font-semibold">{fr.invest.perMember}</h3>
       <dl>
         {#each portfolio.member_totals as totals (totals.member_id)}
+          {const worth = $derived(
+            wealth.members.find((item) => item.member_id === totals.member_id),
+          )}
           {const name = $derived(
             portfolio.members.find((member) => member.id === totals.member_id)?.name ?? '',
           )}
@@ -159,6 +220,12 @@
               <span class="text-sm whitespace-nowrap text-muted">
                 +<Amount cents={totals.monthly_contribution_cents} />{fr.budget.perMonth}
               </span>
+              {#if worth?.debt_cents}
+                <span class="block text-sm text-muted">
+                  {fr.wealth.net}
+                  <Amount cents={worth.net_cents} />
+                </span>
+              {/if}
             </dd>
           </div>
         {/each}
@@ -190,31 +257,17 @@
       </section>
     {/each}
   </div>
-
-  <section class="card mt-4 min-w-0 !px-4 sm:!px-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="card-title">{fr.invest.list}</h2>
-      <button type="button" class="btn-primary" onclick={() => (adding = true)}>
-        {fr.invest.add}
-      </button>
-    </div>
-    <ul class="mt-2 divide-y divide-line">
-      {#each portfolio.investments as investment (investment.id)}
-        <InvestmentRow
-          {investment}
-          members={portfolio.members}
-          ondetails={() => (detailsOf = investment.id)}
-        />
-      {/each}
-    </ul>
-  </section>
 {/if}
 
 <UndoToast />
 
 <BottomSheet bind:open={adding} title={fr.invest.newTitle}>
   {#if adding && portfolio}
-    <NewInvestment members={portfolio.members} onclose={() => (adding = false)} />
+    <NewInvestment
+      members={portfolio.members}
+      initialType={typeOfClass(selected === 'loan' ? 'cash' : selected)}
+      onclose={() => (adding = false)}
+    />
   {/if}
 </BottomSheet>
 
@@ -229,6 +282,39 @@
         members={portfolio.members}
         onclose={() => (detailsOf = null)}
       />
+    {/key}
+  {/if}
+</BottomSheet>
+
+<BottomSheet
+  bind:open={() => lineHolder !== undefined, (open) => !open && (lineOf = null)}
+  title={lineOf?.line === null ? fr.wealth.newLine : (editedLine?.name ?? '')}
+>
+  {#if lineOf && lineHolder && (lineOf.line === null || editedLine)}
+    {#key `${lineOf.investment}:${lineOf.line}`}
+      <LineForm investment={lineHolder} line={editedLine} onclose={() => (lineOf = null)} />
+    {/key}
+  {/if}
+</BottomSheet>
+
+<BottomSheet
+  bind:open={() => importHolder !== undefined, (open) => !open && (importInto = null)}
+  title={fr.broker.title}
+>
+  {#if importHolder}
+    {#key importHolder.id}
+      <BrokerImport investment={importHolder} />
+    {/key}
+  {/if}
+</BottomSheet>
+
+<BottomSheet
+  bind:open={() => loanOf !== null, (open) => !open && (loanOf = null)}
+  title={loanOf === 'new' ? fr.wealth.newLoan : (editedLoan?.name ?? '')}
+>
+  {#if portfolio && (loanOf === 'new' || editedLoan)}
+    {#key loanOf}
+      <LoanForm loan={editedLoan} members={portfolio.members} onclose={() => (loanOf = null)} />
     {/key}
   {/if}
 </BottomSheet>

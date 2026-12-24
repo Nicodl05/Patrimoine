@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     JSON,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -150,6 +151,8 @@ class Investment(Base):
     zones: Mapped[dict[str, int]] = mapped_column(JSON, default=dict, server_default="{}")
     asset_classes: Mapped[dict[str, int]] = mapped_column(JSON, default=dict, server_default="{}")
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # What a property was bought for; optional.
+    purchase_price_cents: Mapped[int | None]
 
 
 class InvestmentSnapshot(Base):
@@ -160,3 +163,60 @@ class InvestmentSnapshot(Base):
     investment_id: Mapped[int] = mapped_column(ForeignKey("investments.id", ondelete="CASCADE"))
     on_date: Mapped[date] = mapped_column(Date)
     value_cents: Mapped[int]
+
+
+def _decimal_text_check(column: str) -> CheckConstraint:
+    """NULL, or digits with at most one dot (see ADR 0006)."""
+    return CheckConstraint(
+        f"{column} IS NULL OR (typeof({column}) = 'text' AND length({column}) <= 18"
+        f" AND {column} GLOB '[0-9]*' AND {column} NOT GLOB '*[^0-9.]*'"
+        f" AND {column} NOT GLOB '*.*.*')",
+        name=f"ck_investment_lines_{column}",
+    )
+
+
+class InvestmentLine(Base):
+    """A security or some cash held in an investment."""
+
+    __tablename__ = "investment_lines"
+    __table_args__ = tuple(map(_decimal_text_check, ("quantity", "unit_cost", "last_price")))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    investment_id: Mapped[int] = mapped_column(
+        ForeignKey("investments.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(120))
+    isin: Mapped[str | None] = mapped_column(String(12))
+    # Exact decimals kept as text; None on a cash line.
+    quantity: Mapped[str | None] = mapped_column(Text)
+    unit_cost: Mapped[str | None] = mapped_column(Text)
+    last_price: Mapped[str | None] = mapped_column(Text)
+    cash_cents: Mapped[int | None]
+    price_date: Mapped[date | None] = mapped_column(Date)
+    price_source: Mapped[str | None] = mapped_column(String(10))
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class Loan(Base):
+    __tablename__ = "loans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    # None means common.
+    owner_id: Mapped[int | None] = mapped_column(_member_fk())
+    # Always the value of the latest snapshot.
+    remaining_cents: Mapped[int]
+    monthly_payment_cents: Mapped[int | None]
+    note: Mapped[str] = mapped_column(Text)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class LoanSnapshot(Base):
+    __tablename__ = "loan_snapshots"
+    __table_args__ = (UniqueConstraint("loan_id", "on_date"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    loan_id: Mapped[int] = mapped_column(ForeignKey("loans.id", ondelete="CASCADE"))
+    on_date: Mapped[date] = mapped_column(Date)
+    remaining_cents: Mapped[int]

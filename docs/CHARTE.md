@@ -44,7 +44,9 @@ Nom, logo, couleurs de marque, icônes, illustrations, textes et écrans copiés
 
 ## 2. Identité de Foyer
 
-**Idée directrice** : le calme d'un carnet bien tenu. Un fond bleu nuit ou gris très clair, un seul accent bleu pervenche, et les couleurs réservées aux box.
+**Idée directrice** : le calme d'un carnet bien tenu. Un fond bleu nuit ou gris très clair, un seul accent bleu pervenche, et les couleurs réservées aux box et aux classes de patrimoine.
+
+Thème **sombre par défaut** ; « Clair » et « Automatique » restent proposés.
 
 ### Couleurs
 
@@ -52,12 +54,12 @@ Nom, logo, couleurs de marque, icônes, illustrations, textes et écrans copiés
 
 | Variable      | Rôle                         | Sombre    | Clair     |
 | ------------- | ---------------------------- | --------- | --------- |
-| `--bg`        | fond de page                 | `#10131A` | `#F4F5FA` |
-| `--card`      | cartes                       | `#191D27` | `#FFFFFF` |
-| `--soft`      | survol, fonds de jauges      | `#232836` | `#ECEEF6` |
-| `--line`      | bordures                     | `#2C3242` | `#DDE1EC` |
-| `--text`      | texte principal              | `#F1F3F9` | `#171B28` |
-| `--muted`     | texte secondaire             | `#A3ABBF` | `#5A6278` |
+| `--bg`        | fond de page                 | `#0E131A` | `#EEF1F4` |
+| `--card`      | cartes                       | `#151C26` | `#FFFFFF` |
+| `--soft`      | survol, fonds de jauges      | `#1D2532` | `#E4E9EF` |
+| `--line`      | bordures                     | `#273142` | `#D6DDE6` |
+| `--text`      | texte principal              | `#E9EEF5` | `#14213D` |
+| `--muted`     | texte secondaire             | `#98A6BA` | `#526079` |
 | `--accent`    | action principale, sélection | `#9DADFF` | `#3F51C9` |
 | `--on-accent` | texte sur l'accent           | `#12162B` | `#FFFFFF` |
 | `--ok`        | reste positif                | `#6FD6A0` | `#17734A` |
@@ -79,18 +81,36 @@ Couleurs des box, avec leur attribution de départ :
 
 Au-delà de 8 box, les couleurs se répètent : l'icône et le nom restent donc toujours affichés à côté.
 
-Contrastes vérifiés : textes et couleurs d'état à 5:1 ou plus sur les trois fonds ; couleurs de box à 3,4:1 ou plus sur les cartes. **Les couleurs de box servent aux formes, pas au texte.**
+Contrastes calculés : texte secondaire à 5,2:1 ou plus sur les trois fonds ; accent et couleurs d'état à 4,5:1 ou plus ; couleurs de box à 3,4:1 ou plus sur les cartes. **Les couleurs de box servent aux formes, pas au texte.** `--line` est décorative : aucun état ne repose sur elle.
+
+Couleurs des classes de patrimoine (jetons `--class-*`, distincts des box) :
+
+| Classe        | Jeton                 | Tuile (deux thèmes) | Barre de liste en clair |
+| ------------- | --------------------- | ------------------- | ----------------------- |
+| Immobilier    | `--class-real-estate` | `#8EA9CC`           | `#4F719C`               |
+| PEA           | `--class-pea`         | `#E5B45A`           | `#9A6B0E`               |
+| SCPI          | `--class-scpi`        | `#B5D2EA`           | `#4A7FA8`               |
+| Cash          | `--class-cash`        | `#8FD3B6`           | `#26805F`               |
+| CTO           | `--class-cto`         | `#E29A72`           | `#B25A2B`               |
+| Crypto        | `--class-crypto`      | `#C6B0EA`           | `#7A5CB8`               |
+| Crédit        | `--class-loan`        | `#B0616F`           | `#9C4A59`               |
+| Assurance-vie | `--class-life`        | `#D9D98A`           | `#77761F`               |
+| Autre         | `--class-other`       | `#A9B4C6`           | `#5F6B80`               |
+
+- Texte sur une tuile : `--ink-on-class` (`#0E131A` dans les deux thèmes).
+- **Jamais de texte sur `--class-loan` sombre** (`#B0616F`, contraste 4,25).
+- En clair, les tuiles ont un contour de 1 px de la couleur de barre (les teintes claires sont sous 3:1 sur fond clair).
 
 ### Typographie
 
-- **Bricolage Grotesque** (600) : titres de page et montants importants.
-- **Figtree** (400, 500, 600) : tout le reste.
-- Polices libres (licence OFL), à **inclure dans l'app** et non à charger depuis Google.
+- **Schibsted Grotesk** dans toute l'app : 700 pour le patrimoine net et les valeurs de tuile, 600 pour les titres et montants, 400 et 500 pour le reste.
+- Police libre (licence OFL), à **inclure dans l'app** et non à charger depuis Google.
 - Chiffres à largeur fixe partout (`font-variant-numeric: tabular-nums`), pour que les montants s'alignent.
 
 | Usage             | Taille                      | Graisse    |
 | ----------------- | --------------------------- | ---------- |
-| Montant principal | 56 px (32 px sur téléphone) | 600        |
+| Montant principal | 56 px (32 px sur téléphone) | 600 (patrimoine net : 700) |
+| Valeur de tuile   | 26 px                       | 700        |
 | Titre de page     | 30 px (26 px)               | 600        |
 | Total d'une box   | 20 px                       | 600        |
 | Titre de carte    | 16 à 17 px                  | 600        |
@@ -101,7 +121,7 @@ Contrastes vérifiés : textes et couleurs d'état à 5:1 ou plus sur les trois 
 ### Formes et espaces
 
 - Espacements par multiples de 4 : 4, 8, 12, 16, 20, 24, 32.
-- Arrondis : cartes 18 px, boutons et champs 10 à 14 px, pastilles 3 à 4 px.
+- Arrondis : cartes 18 px, boutons et champs 10 à 14 px, tuiles de la carte du patrimoine 6 px, pastilles 3 à 4 px.
 - Bordure de 1 px autour des cartes. **Pas d'ombre, pas de dégradé, pas d'effet de verre.**
 - Icônes au trait de 1,8 px, sur une grille de 24 px, bouts arrondis. Une seule famille. Pas d'emoji dans l'interface.
 
@@ -163,6 +183,8 @@ Composants SVG maison, avec `d3-shape` et `d3-scale`.
 | **Prévu et réel**       | Accueil, Dépenses               | Une barre par box : réel sur prévu, et le reste en toutes lettres.                                                                                                                 |
 | **12 mois**             | Accueil, Dépenses               | Barres neutres, mois en cours en `--accent`, valeur maximale affichée.                                                                                                             |
 | **Barres horizontales** | Budget                          | Plus grosses lignes, de la plus grande à la plus petite.                                                                                                                           |
+| **Carte du patrimoine** | Invest | Rectangles proportionnels des actifs, 4 px d'intervalle, sans le crédit. Sélection : double anneau (2 px `--bg`, 2 px `--text`), partagée avec la liste et le détail. |
+| **Barre du crédit**     | Invest | Capital restant sur total des actifs, rail `--soft`, montant négatif. |
 
 **États de « Prévu et réel »**
 

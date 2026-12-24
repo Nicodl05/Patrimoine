@@ -6,7 +6,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from foyer.api import auth, budget, budget_import, errors, health, investments, members, setup
+from foyer.api import (
+    auth,
+    broker_import,
+    budget,
+    budget_import,
+    errors,
+    health,
+    investments,
+    members,
+    setup,
+)
 from foyer.api.middleware import SecurityMiddleware
 from foyer.api.spa import spa_app
 from foyer.auth import passwords
@@ -84,7 +94,10 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
     app.include_router(members.router)
     app.include_router(budget.router)
     app.include_router(budget_import.router)
+    app.include_router(broker_import.router)
     app.include_router(investments.router)
+    app.include_router(investments.lines_router)
+    app.include_router(investments.loans_router)
     app.router.default = spa_app(settings.static_dir)
     app.add_middleware(SecurityMiddleware)
     return app

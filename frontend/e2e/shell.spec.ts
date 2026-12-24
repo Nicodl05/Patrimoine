@@ -63,22 +63,24 @@ test('the menu navigates, moves focus and supports the back button', async ({ pa
   await expect(page.getByRole('heading', { level: 1 })).toContainText(fr.nav.home);
 });
 
-test('theme follows the device by default and remembers a choice', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/parametres');
-  const dark = await background(page);
+test('theme is dark by default and remembers a choice', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/parametres');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const dark = await background(page);
+
+  await page.getByRole('radio', { name: fr.settings.themes.light }).check();
   const light = await background(page);
   expect(light).not.toBe(dark);
-
-  await page.getByRole('radio', { name: fr.settings.themes.dark }).check();
-  expect(await background(page)).toBe(dark);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await background(page)).toBe(dark);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await background(page)).toBe(light);
 
   await page.getByRole('radio', { name: fr.settings.themes.auto }).check();
+  await page.reload();
   expect(await background(page)).toBe(light);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await background(page)).toBe(dark);
 });
 
 test('the eye masks amounts and is remembered', async ({ page }) => {

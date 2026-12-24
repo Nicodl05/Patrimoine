@@ -87,6 +87,22 @@
     ontype={(type: InvestmentType) => void send({ type })}
     onowner={(owner_id: number | null) => void send({ owner_id })}
   />
+  {#if shown.type === 'real_estate'}
+    <div class="flex items-center justify-between gap-3 text-sm">
+      <span>{fr.wealth.boughtFor}</span>
+      <div class="w-36">
+        <InlineValue
+          align="right"
+          clearable
+          value={shown.purchase_price_cents ?? 0}
+          label={fr.wealth.boughtFor}
+          save={(cents) => send({ purchase_price_cents: Number(cents) || null })}
+        >
+          <Amount cents={shown.purchase_price_cents} />
+        </InlineValue>
+      </div>
+    </div>
+  {/if}
   <Allocations
     title={fr.invest.zoneShares}
     keys={ZONES}

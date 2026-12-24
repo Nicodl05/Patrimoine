@@ -1,18 +1,32 @@
 @import 'tailwindcss';
 
 /*
- * Colours of docs/CHARTE.md §2, one declaration each: light-dark(light shade, dark shade).
+ * Tabular figures, digits only. In this font the "tnum" feature also widens , . and :, so it is
+ * switched on by a face limited to 0-9 rather than by font-variant-numeric.
+ */
+@font-face {
+  font-family: 'Foyer Digits';
+  src: url('@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2')
+    format('woff2-variations');
+  font-weight: 400 900;
+  font-display: swap;
+  font-feature-settings: 'tnum';
+  unicode-range: U+30-39;
+}
+
+/*
+ * Colours of DESIGN.md §1 (accent, states and boxes: docs/CHARTE.md §2), one declaration each: light-dark(light shade, dark shade).
  * The active shade follows color-scheme, set by the device or by data-theme.
  */
 :root {
   color-scheme: light dark;
 
-  --bg: light-dark(#f4f5fa, #10131a);
-  --card: light-dark(#ffffff, #191d27);
-  --soft: light-dark(#eceef6, #232836);
-  --line: light-dark(#dde1ec, #2c3242);
-  --text: light-dark(#171b28, #f1f3f9);
-  --muted: light-dark(#5a6278, #a3abbf);
+  --bg: light-dark(#eef1f4, #0e131a);
+  --card: light-dark(#ffffff, #151c26);
+  --soft: light-dark(#e4e9ef, #1d2532);
+  --line: light-dark(#d6dde6, #273142);
+  --text: light-dark(#14213d, #e9eef5);
+  --muted: light-dark(#526079, #98a6ba);
   --accent: light-dark(#3f51c9, #9dadff);
   --on-accent: light-dark(#ffffff, #12162b);
   --ok: light-dark(#17734a, #6fd6a0);
@@ -28,6 +42,30 @@
   --box-6: light-dark(#1c81b5, #5dbbe8);
   --box-7: light-dark(#b8552a, #e58b5e);
   --box-8: light-dark(#6f831b, #b5c95f);
+
+  /*
+   * Wealth classes. --class-* fills a tile (same on both themes, ink on top, never on the loan);
+   * --class-*-mark is for list bars and tile outlines, darker on the light theme.
+   */
+  --ink-on-class: #0e131a;
+  --class-real-estate: #8ea9cc;
+  --class-pea: #e5b45a;
+  --class-scpi: #b5d2ea;
+  --class-cash: #8fd3b6;
+  --class-cto: #e29a72;
+  --class-crypto: #c6b0ea;
+  --class-loan: #b0616f;
+  --class-life: #d9d98a;
+  --class-other: #a9b4c6;
+  --class-real-estate-mark: light-dark(#4f719c, #8ea9cc);
+  --class-pea-mark: light-dark(#9a6b0e, #e5b45a);
+  --class-scpi-mark: light-dark(#4a7fa8, #b5d2ea);
+  --class-cash-mark: light-dark(#26805f, #8fd3b6);
+  --class-cto-mark: light-dark(#b25a2b, #e29a72);
+  --class-crypto-mark: light-dark(#7a5cb8, #c6b0ea);
+  --class-loan-mark: light-dark(#9c4a59, #b0616f);
+  --class-life-mark: light-dark(#77761f, #d9d98a);
+  --class-other-mark: light-dark(#5f6b80, #a9b4c6);
 }
 
 :root[data-theme='light'] {
@@ -50,8 +88,8 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Figtree Variable', ui-sans-serif, sans-serif;
+  --font-sans: 'Foyer Digits', 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
 }
 
 /* Phone below 640px, tablet 640 to 1024px, desktop above. */
@@ -65,7 +103,6 @@
   html {
     background: var(--bg);
     color: var(--text);
-    font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
     /* Room taken by the remainder bar, so floating things sit above it. */
     --bar-h: 0px;
@@ -198,6 +235,71 @@
 
   .c-muted {
     --c: var(--muted);
+  }
+
+  /* Wealth classes: fill and mark of each, see DESIGN.md §1. */
+  .wc-cash {
+    --c: var(--class-cash);
+    --m: var(--class-cash-mark);
+  }
+
+  .wc-pea {
+    --c: var(--class-pea);
+    --m: var(--class-pea-mark);
+  }
+
+  .wc-cto {
+    --c: var(--class-cto);
+    --m: var(--class-cto-mark);
+  }
+
+  .wc-scpi {
+    --c: var(--class-scpi);
+    --m: var(--class-scpi-mark);
+  }
+
+  .wc-real-estate {
+    --c: var(--class-real-estate);
+    --m: var(--class-real-estate-mark);
+  }
+
+  .wc-crypto {
+    --c: var(--class-crypto);
+    --m: var(--class-crypto-mark);
+  }
+
+  .wc-life {
+    --c: var(--class-life);
+    --m: var(--class-life-mark);
+  }
+
+  .wc-other {
+    --c: var(--class-other);
+    --m: var(--class-other-mark);
+  }
+
+  .wc-loan {
+    --c: var(--class-loan);
+    --m: var(--class-loan-mark);
+  }
+
+  /* Treemap tile: the two selection rings, and the keyboard focus. */
+  .tile {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .tile .ring {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+
+  .tile[aria-pressed='true'] .ring {
+    opacity: 1;
+  }
+
+  .tile:focus-visible .focus {
+    stroke: var(--accent);
   }
 
   .figure {

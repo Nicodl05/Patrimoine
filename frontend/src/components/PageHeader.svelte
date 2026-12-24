@@ -1,16 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
-  import { fr } from '../lib/i18n/fr';
-  import { preferences, setTheme, toggleAmounts } from '../lib/preferences.svelte';
-  import Icon from './Icon.svelte';
+  import HeaderActions from './HeaderActions.svelte';
 
   let { title, intro = '', status }: { title: string; intro?: string; status?: Snippet } = $props();
-
-  const systemDark = new MediaQuery('prefers-color-scheme: dark');
-  const dark = $derived(
-    preferences.theme === 'dark' || (preferences.theme === 'auto' && systemDark.current),
-  );
 </script>
 
 <header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -23,25 +15,6 @@
     {#if intro}<p class="text-sm text-muted max-sm:hidden">{intro}</p>{/if}
   </div>
 
-  <div class="flex items-center gap-2 sm:gap-3">
-    <button
-      type="button"
-      class="btn-icon border border-line aria-pressed:text-accent"
-      aria-pressed={preferences.hideAmounts}
-      onclick={toggleAmounts}
-    >
-      <Icon name={preferences.hideAmounts ? 'eyeOff' : 'eye'} class="size-5" />
-      <span class="sr-only">{fr.amounts.hide}</span>
-    </button>
-    <button
-      type="button"
-      class="btn-secondary max-xl:hidden"
-      onclick={() => {
-        setTheme(dark ? 'light' : 'dark');
-      }}
-    >
-      {dark ? fr.themeToggle.light : fr.themeToggle.dark}
-    </button>
-  </div>
+  <HeaderActions />
   {#if status}<div class="w-full">{@render status()}</div>{/if}
 </header>

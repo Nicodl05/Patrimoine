@@ -22,12 +22,12 @@ Le cœur de l'app est une page de **box modifiables**. Une box = un type de dép
 | Voir le mois d'un coup d'œil                         | Accueil    |
 | Décrire notre budget mensuel habituel, box par box   | Budget     |
 | Examiner chaque box dans le détail                   | Détail     |
-| Suivre nos investissements                           | Invest     |
+| Suivre notre patrimoine et nos investissements       | Invest     |
 | Régler les membres, le thème, les sauvegardes        | Paramètres |
 
 ### Plus tard, à ne pas construire
 
-Patrimoine complet (biens, dettes), détail du prêt immobilier, cours de bourse, assistant IA, accès depuis l'extérieur de la maison.
+Tableau d'amortissement et détail du prêt immobilier, cours de bourse automatiques, devises autres que l'euro, assistant IA, accès depuis l'extérieur de la maison.
 
 ### Jamais
 
@@ -40,7 +40,10 @@ Connexion à nos banques, paiements automatiques, inscription publique, publicit
 - **Membre** : l'un de nous deux. Chacun a un prénom, une couleur et un mot de passe.
 - **Box** : un type de dépense (Alimentation, Transport...), avec un nom, une icône et une couleur.
 - **Ligne de budget** : un montant prévu dans une box (« Parking, 100 €/mois »).
-- **Placement** : un investissement saisi à la main, avec sa valeur actuelle.
+- **Placement** : un investissement ou un bien (enveloppe, compte, immobilier), avec sa valeur actuelle.
+- **Ligne de détention** : un titre ou des liquidités dans un placement, avec sa quantité et son prix d'achat unitaire.
+- **Crédit** : un emprunt immobilier, suivi par son capital restant dû.
+- **Patrimoine net** : les actifs moins le capital restant dû des crédits.
 - **Commun / personnel** : pour nous deux, ou pour un seul membre.
 - **Reste** : ce qu'il reste à chacun à la fin du mois.
 
@@ -58,9 +61,10 @@ Connexion à nos banques, paiements automatiques, inscription publique, publicit
 
 ### Thèmes clair et sombre
 
-- Trois choix : **Clair**, **Sombre**, **Automatique** (suit l'appareil, par défaut). Le choix est mémorisé.
+- Trois choix : **Clair**, **Sombre** (par défaut), **Automatique** (suit l'appareil). Le choix est mémorisé.
 - Les deux thèmes sont soignés au même niveau : aucun n'est une simple inversion de l'autre.
 - Toutes les couleurs passent par des variables. Chaque couleur de box a une nuance pour chaque thème.
+- Les classes de patrimoine ont leurs propres couleurs, distinctes de celles des box (`docs/CHARTE.md`).
 - Textes et graphiques restent bien lisibles dans les deux thèmes (contraste WCAG AA).
 - Pas de flash blanc au chargement en thème sombre.
 
@@ -168,17 +172,41 @@ La page Budget donne la vue globale, regroupée par box ; Détail présente **ch
 
 ### 4.4 Invest
 
-- Saisie manuelle des placements, de plusieurs sources : nom, type (assurance-vie, PEA, CTO, SCPI, livret, crypto, autre), propriétaire (un membre ou commun), valeur actuelle, versement mensuel, note.
+**Vue Carte**, en haut de la page (voir `DESIGN.md` et `docs/adr/0005-vue-carte.md`) :
+
+- **Patrimoine net** en grand, avec sa **variation du mois** toujours signée.
+- Une carte en rectangles proportionnels des actifs, et la liste des classes avec valeur, part des actifs et variation du mois.
+- Une barre pour le crédit immobilier restant. Le crédit n'est jamais un rectangle de la carte.
+- Le détail de la classe choisie ; c'est là qu'on ajoute et modifie. Il remplace la liste plate des placements, le total et le camembert par type.
+
+**Classes** : Cash (livrets et comptes), PEA, CTO, SCPI, Immobilier, Crypto, Crédit, Assurance-vie, Autre.
+
+**Placements**
+
+- Saisie manuelle, de plusieurs sources : nom, type (assurance-vie, PEA, CTO, SCPI, immobilier, livret, crypto, autre), propriétaire (un membre ou commun), valeur actuelle, versement mensuel, note.
 - Au départ, quatre lignes à 0 € : assurance-vie, PEA, CTO, SCPI.
+- Immobilier : valeur estimée saisie à la main, prix d'achat facultatif.
+- Crédit : nom, propriétaire (un membre ou commun), capital restant dû saisi à la main, mensualité facultative, note.
+
+**Lignes de détention**
+
+- Un placement peut contenir des lignes : titre (nom, ISIN facultatif, quantité, **prix d'achat unitaire**, dernier cours, date du cours) ou liquidités (montant).
+- La valeur d'un placement avec des lignes est leur somme ; elle ne se saisit plus à la main. Ajouter la première ligne demande confirmation.
+- Chaque titre affiche sa valeur et sa plus-value latente, en euros et en %, avec la date du cours.
+- Les liquidités d'une enveloppe comptent dans la classe de cette enveloppe.
+
+**Cours** : aucun appel vers l'extérieur. Les cours viennent du réimport du CSV du courtier (§6). Les cours automatiques viendront plus tard.
+
+**Répartitions et graphiques**
+
 - Chaque placement a deux répartitions saisies à la main, en % (100 % au plus chacune) :
   - par zone : France, Europe hors France, États-Unis, Asie-Pacifique, pays émergents, autres ;
   - par classe d'actifs : actions, immobilier, obligations, fonds euros, liquidités, autre.
 - La part non remplie s'affiche « Non renseigné ».
-- Total, répartition par type et par personne.
+- Répartition par personne.
 - Un diagramme par zone et un par classe d'actifs, pondérés par la valeur actuelle.
 - Évolution, construite à partir des mises à jour de valeur.
-- Aucun cours de marché, aucun appel vers l'extérieur.
-- Import et export CSV des placements : plus tard ; format à définir quand un exemple sera fourni.
+- Import CSV des lignes d'un PEA ou d'un CTO (§6). Export CSV des placements : plus tard.
 
 ### 4.5 Paramètres
 
@@ -199,6 +227,12 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
 
 **Exemple de contrôle** (fictif) : Alex gagne 3 000 €, Sam 2 000 €. Une ligne commune de 100,01 € selon les revenus donne 60,01 € et 40,00 €. La même en 50/50 donne 50,01 € et 50,00 €.
 
+### Patrimoine
+
+- Quantités et prix sont stockés en texte décimal exact (8 décimales au plus pour les quantités, 6 pour les prix) et transportés en chaînes décimales. Valeur d'une ligne = quantité × prix, arrondie au centime (demi-centime vers le haut).
+- **Patrimoine net** = actifs − capital restant dû. Part d'une classe = sa valeur ÷ total des actifs ; la part du crédit = capital restant ÷ total des actifs. Un bien ou un crédit commun est partagé 50/50.
+- **Variation du mois** = valeur actuelle − dernière valeur connue au dernier jour du mois précédent (jours de Paris). Elle inclut les versements : ce n'est pas une performance. Une ligne sans relevé antérieur, ou de base 0, est exclue et signalée comme nouvelle. Pour le crédit, le capital remboursé augmente le patrimoine net.
+
 ---
 
 ## 6. Technique
@@ -209,14 +243,15 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
 | Serveur         | Python 3.12, uv, FastAPI, SQLAlchemy, Alembic                                        |
 | Base de données | SQLite                                                                               |
 | Interface       | Svelte 5, TypeScript, Vite, Tailwind CSS 4                                           |
-| Graphiques      | petits composants SVG maison, avec `d3-shape` et `d3-scale` seulement                |
+| Graphiques      | petits composants SVG maison, avec `d3-shape` et `d3-scale` seulement ; carte en rectangles calculée maison |
 | Tests           | pytest pour les calculs, Playwright pour les écrans                                  |
 | Qualité         | ruff, mypy, svelte-check, ESLint, GitHub Actions                                     |
 
 - L'interface est compilée en fichiers statiques servis par FastAPI : pas de Node.js en fonctionnement.
 - Premier chargement sous 100 ko de JavaScript compressé. Versions des dépendances figées.
 - Tous les textes de l'interface sont regroupés dans un seul fichier.
-- **Données** : membres, box, lignes de budget, placements, historique des valeurs des placements.
+- Police Schibsted Grotesk dans toute l'app, incluse dans l'application.
+- **Données** : membres, box, lignes de budget, placements, lignes de détention, crédits, historique des valeurs des placements et des crédits.
 
 ### Sécurité
 
@@ -244,6 +279,19 @@ CSV en UTF-8, séparateur `;`, virgule décimale :
 
 La `categorie` devient la box. INCOME, TAX et SAVING vont dans leur box particulière, LOAN dans Logement ; `section` est ignorée. Les noms sont reconnus sans tenir compte des majuscules ni des accents. Un aperçu s'affiche avant l'import et propose de créer les box manquantes.
 
+### Import des positions (courtier)
+
+CSV en UTF-8 (BOM accepté), séparateur `;`, virgule décimale, espaces pour les milliers, montants en **euros**, une ligne par ISIN :
+
+`name;isin;quantity;buyingPrice;lastPrice;intradayVariation;amount;amountVariation;variation`
+
+- L'enveloppe de destination, **PEA ou CTO** d'un propriétaire, est choisie à l'import.
+- Colonnes utilisées : `name`, `isin`, `quantity`, `buyingPrice`, `lastPrice` ; le reste est recalculé.
+- Contrôles : ISIN valide, pas de doublon, quantité et prix positifs, avertissement si `amount` diffère de `quantity × lastPrice`.
+- Un aperçu précède l'import : lignes nouvelles, modifiées, inchangées, absentes du fichier. La date du cours est celle du jour, modifiable.
+- Les lignes absentes d'un réimport sont **proposées à la suppression** (décochables), avec annulation possible. Les liquidités et les lignes sans ISIN ne sont jamais touchées.
+- Réimporter le même fichier ne change rien. Import désactivé en mode démo.
+
 ---
 
 ## 7. Étapes de construction
@@ -261,9 +309,20 @@ _Terminé quand_ :
 - les données sont toujours là après un redémarrage du conteneur.
 
 **Étape 2 — Import / export et sauvegarde**
-Import et export CSV des placements (après réception d'un exemple), sauvegarde et restauration.
+Export CSV des placements, sauvegarde et restauration (nouvelles tables comprises).
 
 _Terminé quand_ : importer deux fois le même fichier ne crée aucun doublon, et une sauvegarde restaurée redonne exactement les mêmes données.
+
+**Étape 3 — Vue Carte du patrimoine**
+Nouvelles couleurs et police, immobilier, crédit, patrimoine net, variation du mois, vue Carte, lignes de détention, import CSV des positions.
+
+_Terminé quand_ :
+
+- le patrimoine net égale actifs − capital restant dû, au centime près ;
+- la surface de chaque rectangle est proportionnelle à sa valeur, et le crédit n'en a pas ;
+- importer deux fois le même CSV ne change rien, et une suppression proposée s'annule ;
+- l'écran est propre en clair et en sombre, à 375, 768 et 1440 px de large ;
+- aucun appel ne sort vers l'extérieur.
 
 ---
 

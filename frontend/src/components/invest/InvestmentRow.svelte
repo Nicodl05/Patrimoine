@@ -1,19 +1,30 @@
 <script lang="ts">
   import { pendingInvestment, write } from '../../lib/budget.svelte';
-  import { formatPercent } from '../../lib/format';
-  import { typeTone, removeInvestment } from '../../lib/invest';
   import { fr } from '../../lib/i18n/fr';
-  import type { Investment, InvestmentPatch, Member } from '../../lib/types';
+  import { removeInvestment } from '../../lib/invest';
+  import { session } from '../../lib/session.svelte';
+  import type { HoldingLine, Investment, InvestmentPatch, Member } from '../../lib/types';
+  import { holdsLines, takesImport } from '../../lib/wealth';
   import Amount from '../Amount.svelte';
   import OwnerTag from '../budget/OwnerTag.svelte';
   import Icon from '../Icon.svelte';
   import InlineValue from '../InlineValue.svelte';
+  import LineRow from '../wealth/LineRow.svelte';
 
+  /** One holding of the selected class, with its lines. */
   let {
     investment,
     members,
     ondetails,
-  }: { investment: Investment; members: Member[]; ondetails: () => void } = $props();
+    online,
+    onimport,
+  }: {
+    investment: Investment;
+    members: Member[];
+    ondetails: () => void;
+    online: (line: HoldingLine | null) => void;
+    onimport: () => void;
+  } = $props();
 
   // What is still waiting to be saved stays on screen.
   const shown = $derived({ ...investment, ...pendingInvestment(investment.id) });
@@ -25,7 +36,7 @@
     });
 </script>
 
-<li class={['py-2', typeTone(shown.type)]} data-testid="investment">
+<li class="py-2" data-testid="investment">
   <div class="grid grid-cols-[minmax(0,1fr)_minmax(6rem,auto)_auto] items-center gap-x-2">
     <InlineValue
       value={shown.name}
@@ -35,14 +46,20 @@
       <span class="font-semibold">{shown.name}</span>
     </InlineValue>
     <div class="justify-self-end">
-      <InlineValue
-        align="right"
-        value={shown.value_cents}
-        label={fr.invest.editValue(shown.name)}
-        save={(cents) => send({ value_cents: Number(cents) })}
-      >
-        <span class="figure text-lg"><Amount cents={shown.value_cents} /></span>
-      </InlineValue>
+      {#if investment.lines.length}
+        <p class="px-1 text-right font-bold whitespace-nowrap" title={fr.wealth.fromLines}>
+          <Amount cents={investment.value_cents} />
+        </p>
+      {:else}
+        <InlineValue
+          align="right"
+          value={shown.value_cents}
+          label={fr.invest.editValue(shown.name)}
+          save={(cents) => send({ value_cents: Number(cents) })}
+        >
+          <span class="font-bold whitespace-nowrap"><Amount cents={shown.value_cents} /></span>
+        </InlineValue>
+      {/if}
     </div>
     <div class="flex">
       <button
@@ -64,17 +81,13 @@
     </div>
   </div>
   <div class="flex flex-wrap items-center gap-x-4 text-sm text-muted">
-    <span class="flex items-center gap-2 px-1">
-      <span class="size-2.5 rounded-[3px] bg-(--c)"></span>
-      {fr.invest.types[shown.type]} · {formatPercent(investment.share_bp)}
-    </span>
     <OwnerTag
       ownerId={shown.owner_id}
       {members}
       lineName={shown.name}
       onchange={(owner_id: number | null) => void send({ owner_id })}
     />
-    <span class="ml-auto flex items-center gap-1">
+    <span class="flex items-center gap-1">
       {fr.invest.monthly}
       <span class="min-w-20 text-text">
         <InlineValue
@@ -87,8 +100,47 @@
         </InlineValue>
       </span>
     </span>
+    {#if investment.purchase_price_cents !== null}
+      <span>{fr.wealth.boughtFor} <Amount cents={investment.purchase_price_cents} /></span>
+    {/if}
   </div>
   {#if investment.note}
     <p class="px-1 text-sm break-words whitespace-pre-line text-muted">{investment.note}</p>
+  {/if}
+  {#if investment.lines.length}
+    <ul class="divide-y divide-line border-t border-line">
+      {#each investment.lines as line (line.id)}
+        <LineRow
+          {line}
+          onedit={() => {
+            online(line);
+          }}
+        />
+      {/each}
+    </ul>
+  {/if}
+  {#if holdsLines(shown.type)}
+    <div class="flex flex-wrap gap-2 pt-2">
+      <button
+        type="button"
+        class="btn-secondary text-sm"
+        aria-label={fr.wealth.addLineTo(shown.name)}
+        onclick={() => {
+          online(null);
+        }}
+      >
+        {fr.wealth.addLine}
+      </button>
+      {#if takesImport(shown.type) && !session.demo}
+        <button
+          type="button"
+          class="btn-secondary text-sm"
+          aria-label={fr.wealth.importCsvTo(shown.name)}
+          onclick={onimport}
+        >
+          {fr.wealth.importCsv}
+        </button>
+      {/if}
+    </div>
   {/if}
 </li>

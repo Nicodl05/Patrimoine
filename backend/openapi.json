@@ -1,6 +1,39 @@
 {
   "components": {
     "schemas": {
+      "AbsentLineOut": {
+        "properties": {
+          "isin": {
+            "title": "Isin",
+            "type": "string"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "value_cents": {
+            "title": "Value Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line_id",
+          "name",
+          "isin",
+          "quantity",
+          "value_cents"
+        ],
+        "title": "AbsentLineOut",
+        "type": "object"
+      },
       "AssetClassAmountsOut": {
         "properties": {
           "asset_class": {
@@ -103,7 +136,7 @@
           },
           "lines": {
             "items": {
-              "$ref": "#/components/schemas/LineOut"
+              "$ref": "#/components/schemas/foyer__api__budget_schemas__LineOut"
             },
             "title": "Lines",
             "type": "array"
@@ -212,6 +245,310 @@
           }
         },
         "title": "BoxUpdate",
+        "type": "object"
+      },
+      "BrokerConfirmRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "delete_line_ids": {
+            "items": {
+              "maximum": 9007199254740992.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Delete Line Ids",
+            "type": "array"
+          },
+          "investment_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": 1.0,
+            "title": "Investment Id",
+            "type": "integer"
+          },
+          "overwrite_newer_price": {
+            "default": false,
+            "title": "Overwrite Newer Price",
+            "type": "boolean"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          }
+        },
+        "required": [
+          "investment_id",
+          "content"
+        ],
+        "title": "BrokerConfirmRequest",
+        "type": "object"
+      },
+      "BrokerPreview": {
+        "properties": {
+          "absent": {
+            "items": {
+              "$ref": "#/components/schemas/AbsentLineOut"
+            },
+            "title": "Absent",
+            "type": "array"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "current_value_cents": {
+            "title": "Current Value Cents",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "new_value_cents": {
+            "title": "New Value Cents",
+            "type": "integer"
+          },
+          "price_date": {
+            "format": "date",
+            "title": "Price Date",
+            "type": "string"
+          },
+          "replaces_manual_value": {
+            "title": "Replaces Manual Value",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BrokerRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "errors",
+          "rows",
+          "absent",
+          "price_date",
+          "new_count",
+          "changed_count",
+          "unchanged_count",
+          "current_value_cents",
+          "new_value_cents",
+          "replaces_manual_value"
+        ],
+        "title": "BrokerPreview",
+        "type": "object"
+      },
+      "BrokerPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "investment_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": 1.0,
+            "title": "Investment Id",
+            "type": "integer"
+          },
+          "overwrite_newer_price": {
+            "default": false,
+            "title": "Overwrite Newer Price",
+            "type": "boolean"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          }
+        },
+        "required": [
+          "investment_id",
+          "content"
+        ],
+        "title": "BrokerPreviewRequest",
+        "type": "object"
+      },
+      "BrokerResult": {
+        "properties": {
+          "created_count": {
+            "title": "Created Count",
+            "type": "integer"
+          },
+          "portfolio": {
+            "$ref": "#/components/schemas/PortfolioOut"
+          },
+          "removed_line_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Removed Line Ids",
+            "type": "array"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          },
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_count",
+          "updated_count",
+          "unchanged_count",
+          "removed_line_ids",
+          "portfolio"
+        ],
+        "title": "BrokerResult",
+        "type": "object"
+      },
+      "BrokerRowOut": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "isin": {
+            "title": "Isin",
+            "type": "string"
+          },
+          "last_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price"
+          },
+          "line_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Id"
+          },
+          "line_number": {
+            "title": "Line Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "changed",
+              "unchanged",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          },
+          "value_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Cents"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "line_number",
+          "name",
+          "isin",
+          "quantity",
+          "unit_cost",
+          "last_price",
+          "value_cents",
+          "status",
+          "line_id",
+          "errors",
+          "warnings"
+        ],
+        "title": "BrokerRowOut",
         "type": "object"
       },
       "BudgetChange": {
@@ -703,6 +1040,19 @@
             ],
             "title": "Owner Id"
           },
+          "purchase_price_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Price Cents"
+          },
           "type": {
             "enum": [
               "pea",
@@ -711,6 +1061,7 @@
               "cto",
               "scpi",
               "crypto",
+              "real_estate",
               "other"
             ],
             "title": "Type",
@@ -776,6 +1127,28 @@
             "title": "Asset Classes",
             "type": "object"
           },
+          "gain_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Bp"
+          },
+          "gain_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Cents"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/SnapshotOut"
@@ -786,6 +1159,13 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/foyer__api__investment_schemas__LineOut"
+            },
+            "title": "Lines",
+            "type": "array"
           },
           "monthly_contribution_cents": {
             "title": "Monthly Contribution Cents",
@@ -810,6 +1190,17 @@
             ],
             "title": "Owner Id"
           },
+          "purchase_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Price Cents"
+          },
           "share_bp": {
             "title": "Share Bp",
             "type": "integer"
@@ -822,6 +1213,7 @@
               "cto",
               "scpi",
               "crypto",
+              "real_estate",
               "other"
             ],
             "title": "Type",
@@ -830,6 +1222,21 @@
           "value_cents": {
             "title": "Value Cents",
             "type": "integer"
+          },
+          "wealth_class": {
+            "enum": [
+              "cash",
+              "pea",
+              "cto",
+              "scpi",
+              "real_estate",
+              "crypto",
+              "assurance_vie",
+              "other",
+              "loan"
+            ],
+            "title": "Wealth Class",
+            "type": "string"
           },
           "zones": {
             "additionalProperties": {
@@ -860,7 +1267,12 @@
           "zones",
           "asset_classes",
           "share_bp",
-          "history"
+          "history",
+          "purchase_price_cents",
+          "wealth_class",
+          "lines",
+          "gain_cents",
+          "gain_bp"
         ],
         "title": "InvestmentOut",
         "type": "object"
@@ -944,6 +1356,19 @@
             ],
             "title": "Owner Id"
           },
+          "purchase_price_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Price Cents"
+          },
           "type": {
             "anyOf": [
               {
@@ -954,6 +1379,7 @@
                   "cto",
                   "scpi",
                   "crypto",
+                  "real_estate",
                   "other"
                 ],
                 "type": "string"
@@ -1047,56 +1473,21 @@
         "title": "LargestLineOut",
         "type": "object"
       },
-      "LineCreate": {
+      "LoanCreate": {
         "additionalProperties": false,
         "properties": {
-          "amount_cents": {
-            "maximum": 100000000000.0,
-            "minimum": 0.0,
-            "title": "Amount Cents",
-            "type": "integer"
-          },
-          "box_id": {
-            "maximum": 9007199254740992.0,
-            "minimum": 1.0,
-            "title": "Box Id",
-            "type": "integer"
-          },
-          "counts_in_split": {
-            "default": true,
-            "title": "Counts In Split",
-            "type": "boolean"
-          },
-          "fixed_shares": {
+          "monthly_payment_cents": {
             "anyOf": [
               {
-                "items": {
-                  "$ref": "#/components/schemas/FixedShare"
-                },
-                "maxItems": 2,
-                "minItems": 2,
-                "type": "array"
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Fixed Shares"
-          },
-          "frequency": {
-            "default": "monthly",
-            "enum": [
-              "monthly",
-              "quarterly",
-              "annual"
-            ],
-            "title": "Frequency",
-            "type": "string"
-          },
-          "is_provision": {
-            "default": false,
-            "title": "Is Provision",
-            "type": "boolean"
+            "title": "Monthly Payment Cents"
           },
           "name": {
             "maxLength": 200,
@@ -1122,73 +1513,43 @@
             ],
             "title": "Owner Id"
           },
-          "split_mode": {
-            "default": "equal",
-            "enum": [
-              "equal",
-              "income",
-              "fixed"
-            ],
-            "title": "Split Mode",
-            "type": "string"
+          "remaining_cents": {
+            "maximum": 100000000000.0,
+            "minimum": 0.0,
+            "title": "Remaining Cents",
+            "type": "integer"
           }
         },
         "required": [
-          "box_id",
           "name",
-          "amount_cents"
+          "remaining_cents"
         ],
-        "title": "LineCreate",
+        "title": "LoanCreate",
         "type": "object"
       },
-      "LineOut": {
+      "LoanOut": {
         "properties": {
-          "amount_cents": {
-            "title": "Amount Cents",
-            "type": "integer"
-          },
-          "box_id": {
-            "title": "Box Id",
-            "type": "integer"
-          },
-          "counts_in_split": {
-            "title": "Counts In Split",
-            "type": "boolean"
-          },
-          "fixed_shares": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ShareOut"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fixed Shares"
-          },
-          "frequency": {
-            "enum": [
-              "monthly",
-              "quarterly",
-              "annual"
-            ],
-            "title": "Frequency",
-            "type": "string"
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotOut"
+            },
+            "title": "History",
+            "type": "array"
           },
           "id": {
             "title": "Id",
             "type": "integer"
           },
-          "is_provision": {
-            "title": "Is Provision",
-            "type": "boolean"
-          },
-          "monthly_cents": {
-            "title": "Monthly Cents",
-            "type": "integer"
+          "monthly_payment_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Payment Cents"
           },
           "name": {
             "title": "Name",
@@ -1209,50 +1570,27 @@
             ],
             "title": "Owner Id"
           },
-          "position": {
-            "title": "Position",
+          "remaining_cents": {
+            "title": "Remaining Cents",
             "type": "integer"
-          },
-          "shares": {
-            "items": {
-              "$ref": "#/components/schemas/ShareOut"
-            },
-            "title": "Shares",
-            "type": "array"
-          },
-          "split_mode": {
-            "enum": [
-              "equal",
-              "income",
-              "fixed"
-            ],
-            "title": "Split Mode",
-            "type": "string"
           }
         },
         "required": [
           "id",
-          "box_id",
           "name",
-          "amount_cents",
-          "frequency",
-          "monthly_cents",
           "owner_id",
-          "split_mode",
-          "fixed_shares",
-          "shares",
-          "counts_in_split",
-          "is_provision",
+          "remaining_cents",
+          "monthly_payment_cents",
           "note",
-          "position"
+          "history"
         ],
-        "title": "LineOut",
+        "title": "LoanOut",
         "type": "object"
       },
-      "LineUpdate": {
+      "LoanUpdate": {
         "additionalProperties": false,
         "properties": {
-          "amount_cents": {
+          "monthly_payment_cents": {
             "anyOf": [
               {
                 "maximum": 100000000000.0,
@@ -1263,74 +1601,7 @@
                 "type": "null"
               }
             ],
-            "title": "Amount Cents"
-          },
-          "box_id": {
-            "anyOf": [
-              {
-                "maximum": 9007199254740992.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Box Id"
-          },
-          "counts_in_split": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Counts In Split"
-          },
-          "fixed_shares": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/FixedShare"
-                },
-                "maxItems": 2,
-                "minItems": 2,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fixed Shares"
-          },
-          "frequency": {
-            "anyOf": [
-              {
-                "enum": [
-                  "monthly",
-                  "quarterly",
-                  "annual"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frequency"
-          },
-          "is_provision": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Provision"
+            "title": "Monthly Payment Cents"
           },
           "name": {
             "anyOf": [
@@ -1369,24 +1640,21 @@
             ],
             "title": "Owner Id"
           },
-          "split_mode": {
+          "remaining_cents": {
             "anyOf": [
               {
-                "enum": [
-                  "equal",
-                  "income",
-                  "fixed"
-                ],
-                "type": "string"
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Split Mode"
+            "title": "Remaining Cents"
           }
         },
-        "title": "LineUpdate",
+        "title": "LoanUpdate",
         "type": "object"
       },
       "LoginRequest": {
@@ -1597,6 +1865,34 @@
         "title": "MemberUpdate",
         "type": "object"
       },
+      "MemberWorthOut": {
+        "properties": {
+          "assets_cents": {
+            "title": "Assets Cents",
+            "type": "integer"
+          },
+          "debt_cents": {
+            "title": "Debt Cents",
+            "type": "integer"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "integer"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id",
+          "assets_cents",
+          "debt_cents",
+          "net_cents"
+        ],
+        "title": "MemberWorthOut",
+        "type": "object"
+      },
       "MonthTotalOut": {
         "properties": {
           "month": {
@@ -1743,7 +2039,7 @@
         "type": "object"
       },
       "PortfolioChange": {
-        "description": "Answer to every write: the affected investment and the recomputed portfolio.",
+        "description": "Answer to every write: the affected item and the recomputed portfolio.",
         "properties": {
           "id": {
             "title": "Id",
@@ -1805,6 +2101,13 @@
             "title": "Investments",
             "type": "array"
           },
+          "loans": {
+            "items": {
+              "$ref": "#/components/schemas/LoanOut"
+            },
+            "title": "Loans",
+            "type": "array"
+          },
           "member_totals": {
             "items": {
               "$ref": "#/components/schemas/MemberAmountsOut"
@@ -1826,6 +2129,9 @@
           "total_value_cents": {
             "title": "Total Value Cents",
             "type": "integer"
+          },
+          "wealth": {
+            "$ref": "#/components/schemas/WealthOut"
           }
         },
         "required": [
@@ -1838,7 +2144,9 @@
           "member_totals",
           "by_zone",
           "by_asset_class",
-          "evolution"
+          "evolution",
+          "loans",
+          "wealth"
         ],
         "title": "PortfolioOut",
         "type": "object"
@@ -2112,6 +2420,7 @@
               "cto",
               "scpi",
               "crypto",
+              "real_estate",
               "other"
             ],
             "title": "Type",
@@ -2171,6 +2480,225 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WealthClassOut": {
+        "properties": {
+          "change_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Cents"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/WealthHoldingOut"
+            },
+            "title": "Holdings",
+            "type": "array"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "share_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Bp"
+          },
+          "value_cents": {
+            "title": "Value Cents",
+            "type": "integer"
+          },
+          "wealth_class": {
+            "enum": [
+              "cash",
+              "pea",
+              "cto",
+              "scpi",
+              "real_estate",
+              "crypto",
+              "assurance_vie",
+              "other",
+              "loan"
+            ],
+            "title": "Wealth Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wealth_class",
+          "value_cents",
+          "share_bp",
+          "change_cents",
+          "new_count",
+          "holdings"
+        ],
+        "title": "WealthClassOut",
+        "type": "object"
+      },
+      "WealthHoldingOut": {
+        "properties": {
+          "change_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Cents"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_new": {
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "investment",
+              "loan"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "share_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Bp"
+          },
+          "value_cents": {
+            "title": "Value Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "owner_id",
+          "value_cents",
+          "share_bp",
+          "change_cents",
+          "is_new"
+        ],
+        "title": "WealthHoldingOut",
+        "type": "object"
+      },
+      "WealthOut": {
+        "properties": {
+          "assets_cents": {
+            "title": "Assets Cents",
+            "type": "integer"
+          },
+          "change_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Cents"
+          },
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/WealthClassOut"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "comparable_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparable From"
+          },
+          "debt_cents": {
+            "title": "Debt Cents",
+            "type": "integer"
+          },
+          "debt_share_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debt Share Bp"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberWorthOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assets_cents",
+          "debt_cents",
+          "net_cents",
+          "debt_share_bp",
+          "change_cents",
+          "new_count",
+          "comparable_from",
+          "classes",
+          "members"
+        ],
+        "title": "WealthOut",
+        "type": "object"
+      },
       "ZoneAmountsOut": {
         "properties": {
           "share_bp": {
@@ -2208,6 +2736,694 @@
           "share_bp"
         ],
         "title": "ZoneAmountsOut",
+        "type": "object"
+      },
+      "foyer__api__budget_schemas__LineCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 100000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "box_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": 1.0,
+            "title": "Box Id",
+            "type": "integer"
+          },
+          "counts_in_split": {
+            "default": true,
+            "title": "Counts In Split",
+            "type": "boolean"
+          },
+          "fixed_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FixedShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Shares"
+          },
+          "frequency": {
+            "default": "monthly",
+            "enum": [
+              "monthly",
+              "quarterly",
+              "annual"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "is_provision": {
+            "default": false,
+            "title": "Is Provision",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "split_mode": {
+            "default": "equal",
+            "enum": [
+              "equal",
+              "income",
+              "fixed"
+            ],
+            "title": "Split Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box_id",
+          "name",
+          "amount_cents"
+        ],
+        "title": "LineCreate",
+        "type": "object"
+      },
+      "foyer__api__budget_schemas__LineOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "box_id": {
+            "title": "Box Id",
+            "type": "integer"
+          },
+          "counts_in_split": {
+            "title": "Counts In Split",
+            "type": "boolean"
+          },
+          "fixed_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShareOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Shares"
+          },
+          "frequency": {
+            "enum": [
+              "monthly",
+              "quarterly",
+              "annual"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_provision": {
+            "title": "Is Provision",
+            "type": "boolean"
+          },
+          "monthly_cents": {
+            "title": "Monthly Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/ShareOut"
+            },
+            "title": "Shares",
+            "type": "array"
+          },
+          "split_mode": {
+            "enum": [
+              "equal",
+              "income",
+              "fixed"
+            ],
+            "title": "Split Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "box_id",
+          "name",
+          "amount_cents",
+          "frequency",
+          "monthly_cents",
+          "owner_id",
+          "split_mode",
+          "fixed_shares",
+          "shares",
+          "counts_in_split",
+          "is_provision",
+          "note",
+          "position"
+        ],
+        "title": "LineOut",
+        "type": "object"
+      },
+      "foyer__api__budget_schemas__LineUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "box_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box Id"
+          },
+          "counts_in_split": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts In Split"
+          },
+          "fixed_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FixedShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Shares"
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "monthly",
+                  "quarterly",
+                  "annual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency"
+          },
+          "is_provision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Provision"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740992.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "split_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "equal",
+                  "income",
+                  "fixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Mode"
+          }
+        },
+        "title": "LineUpdate",
+        "type": "object"
+      },
+      "foyer__api__investment_schemas__LineCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "cash_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Cents"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "kind": {
+            "default": "security",
+            "enum": [
+              "security",
+              "cash"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_price": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,8})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LineCreate",
+        "type": "object"
+      },
+      "foyer__api__investment_schemas__LineOut": {
+        "properties": {
+          "cash_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Cents"
+          },
+          "cost_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Cents"
+          },
+          "gain_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Bp"
+          },
+          "gain_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Cents"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "kind": {
+            "enum": [
+              "security",
+              "cash"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "price_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "csv"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Source"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          },
+          "value_cents": {
+            "title": "Value Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "isin",
+          "quantity",
+          "unit_cost",
+          "last_price",
+          "price_date",
+          "price_source",
+          "cash_cents",
+          "value_cents",
+          "cost_cents",
+          "gain_cents",
+          "gain_bp"
+        ],
+        "title": "LineOut",
+        "type": "object"
+      },
+      "foyer__api__investment_schemas__LineUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "cash_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Cents"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "last_price": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,8})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          }
+        },
+        "title": "LineUpdate",
         "type": "object"
       }
     }
@@ -2751,6 +3967,140 @@
         ]
       }
     },
+    "/api/holding-lines/{line_id}": {
+      "delete": {
+        "operationId": "delete_line_api_holding_lines__line_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Line",
+        "tags": [
+          "investments"
+        ]
+      },
+      "patch": {
+        "operationId": "update_line_api_holding_lines__line_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/foyer__api__investment_schemas__LineUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Line",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/holding-lines/{line_id}/restore": {
+      "post": {
+        "operationId": "restore_line_api_holding_lines__line_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Line",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
     "/api/investments": {
       "get": {
         "operationId": "get_portfolio_api_investments_get",
@@ -2806,6 +4156,88 @@
           }
         },
         "summary": "Create Investment",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/import/confirm": {
+      "post": {
+        "operationId": "confirm_import_api_investments_import_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Import",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/import/preview": {
+      "post": {
+        "operationId": "preview_import_api_investments_import_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Import",
         "tags": [
           "investments"
         ]
@@ -2898,6 +4330,58 @@
           }
         },
         "summary": "Update Investment",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/{investment_id}/lines": {
+      "post": {
+        "operationId": "create_line_api_investments__investment_id__lines_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/foyer__api__investment_schemas__LineCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Line",
         "tags": [
           "investments"
         ]
@@ -3064,7 +4548,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LineCreate"
+                "$ref": "#/components/schemas/foyer__api__budget_schemas__LineCreate"
               }
             }
           },
@@ -3156,7 +4640,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LineUpdate"
+                "$ref": "#/components/schemas/foyer__api__budget_schemas__LineUpdate"
               }
             }
           },
@@ -3229,6 +4713,181 @@
         "summary": "Restore Line",
         "tags": [
           "budget"
+        ]
+      }
+    },
+    "/api/loans": {
+      "post": {
+        "operationId": "create_loan_api_loans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Loan",
+        "tags": [
+          "loans"
+        ]
+      }
+    },
+    "/api/loans/{loan_id}": {
+      "delete": {
+        "operationId": "delete_loan_api_loans__loan_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "loan_id",
+            "required": true,
+            "schema": {
+              "title": "Loan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Loan",
+        "tags": [
+          "loans"
+        ]
+      },
+      "patch": {
+        "operationId": "update_loan_api_loans__loan_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "loan_id",
+            "required": true,
+            "schema": {
+              "title": "Loan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Loan",
+        "tags": [
+          "loans"
+        ]
+      }
+    },
+    "/api/loans/{loan_id}/restore": {
+      "post": {
+        "operationId": "restore_loan_api_loans__loan_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "loan_id",
+            "required": true,
+            "schema": {
+              "title": "Loan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Loan",
+        "tags": [
+          "loans"
         ]
       }
     },

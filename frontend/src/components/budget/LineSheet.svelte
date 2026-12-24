@@ -112,7 +112,7 @@
     <label class="grid gap-1 text-sm text-muted">
       {fr.budget.amount}
       <input
-        class="field text-base text-text text-right tabular-nums"
+        class="field text-base text-text text-right"
         bind:value={amount}
         inputmode="decimal"
         maxlength="20"
@@ -173,7 +173,7 @@
             <label class="grid gap-1 text-sm">
               {fr.line.fixedShare(member.name)}
               <input
-                class="field text-base text-text text-right tabular-nums"
+                class="field text-base text-text text-right"
                 bind:value={fixed[index]}
                 inputmode="decimal"
                 maxlength="20"

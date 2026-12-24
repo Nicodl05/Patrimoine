@@ -40,6 +40,11 @@ async function signIn(page: Page, user: { name: string; password: string }, path
 
 /** Light and dark captures at the three reference widths, with layout checks. */
 async function capture(page: Page, name: string) {
+  // Captures follow the emulated device theme.
+  await page.evaluate(() => {
+    localStorage.setItem('foyer.theme', 'auto');
+    delete document.documentElement.dataset.theme;
+  });
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     for (const width of [375, 768, 1440]) {
@@ -285,10 +290,13 @@ test('a new box and its lines move every chart and total at once', async ({ page
   await expect(page.getByTestId('flow')).not.toContainText('Atelier');
 });
 
-test('investments are added, edited and deleted, charts follow', async ({ page }) => {
+test('investments are added, edited and deleted, the map and charts follow', async ({ page }) => {
   await signIn(page, ALEXIS, '/invest');
-  // A new household starts with four lines at zero.
-  await expect(page.getByTestId('investment')).toHaveCount(4);
+  // A new household starts with four lines at zero: nothing to draw yet.
+  const rows = page.getByTestId('investment');
+  await expect(page.getByText(fr.wealth.empty)).toBeVisible();
+  await page.getByTestId('class-pea').click();
+  await expect(rows).toHaveCount(1);
   await capture(page, 'invest-defaults');
   const nav = page.getByRole('navigation', { name: fr.mainNav });
   const block = page.getByTestId('home-invest');
@@ -298,12 +306,12 @@ test('investments are added, edited and deleted, charts follow', async ({ page }
   await expect(page).toHaveURL(/\/invest$/);
   const sheet = page.getByRole('dialog');
   const add = async (name: string, value: string, monthly: string, type: string, owner: string) => {
-    await page.getByRole('button', { name: fr.invest.add }).first().click();
+    await page.getByRole('button', { name: fr.invest.add }).click();
     await expect(sheet.getByLabel(fr.invest.name)).toBeFocused();
     await sheet.getByLabel(fr.invest.name).fill(name);
     await sheet.getByLabel(fr.invest.value).fill(value);
     await sheet.getByLabel(fr.invest.monthly).fill(monthly);
-    await sheet.getByRole('radio', { name: type }).check();
+    await sheet.getByRole('radio', { name: type, exact: true }).check();
     await sheet.getByRole('radio', { name: owner }).check();
     await sheet.getByRole('button', { name: fr.invest.add }).click();
     await expect(sheet).toBeHidden();
@@ -315,7 +323,6 @@ test('investments are added, edited and deleted, charts follow', async ({ page }
   const now = page.getByTestId('evolution-bar').last();
   const expectTotal = async (value: number) => {
     await expect.poll(() => cents(total)).toBe(value);
-    await expect.poll(() => cents(page.getByTestId('donut-type-total'))).toBe(value);
     await expect.poll(() => cents(page.getByTestId('donut-owner-total'))).toBe(value);
     await expect(now).toHaveAttribute('data-cents', String(value));
   };
@@ -346,6 +353,19 @@ test('investments are added, edited and deleted, charts follow', async ({ page }
   await page.getByRole('button', { name: fr.save.retry }).click();
   await expectTotal(260_000);
 
+  // Tiles, list and detail share one selection, by keyboard too.
+  const tile = page.getByTestId('tile-cash');
+  await tile.focus();
+  await page.keyboard.press('Enter');
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('class-cash')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('class-detail').getByRole('heading')).toHaveText(
+    fr.wealth.classes.cash,
+  );
+  await page.getByTestId('class-pea').click();
+  await expect(page.getByTestId('tile-pea')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile).toHaveAttribute('aria-pressed', 'false');
+
   // An older value draws the past months.
   await page.getByRole('button', { name: fr.invest.details('PEA test') }).click();
   const past = new Date();
@@ -358,10 +378,12 @@ test('investments are added, edited and deleted, charts follow', async ({ page }
   await expect(page.getByTestId('evolution-bar')).toHaveCount(3);
   await expect(page.getByTestId('evolution-bar').first()).toHaveAttribute('data-cents', '70000');
   await expectTotal(260_000);
+  // 2 100 now against 700 before this month; the livret is new.
+  await expect(page.getByTestId('wealth-change')).toContainText(/\+1\s?400\s€/);
 
   await page.reload();
   await expectTotal(260_000);
-  await expect(page.getByTestId('evolution-bar')).toHaveCount(3);
+  await expect(page.getByTestId('class-pea')).toHaveAttribute('aria-pressed', 'true');
   await capture(page, 'invest-filled');
 
   await nav.getByRole('link', { name: fr.nav.home }).click();
@@ -373,10 +395,11 @@ test('investments are added, edited and deleted, charts follow', async ({ page }
   await page.getByRole('button', { name: fr.amounts.hide }).click();
   await block.getByRole('link', { name: fr.home.investmentsLink }).click();
 
-  // Masked: no figure anywhere, history included.
+  // Masked: no figure anywhere, map and history included.
   const eye = page.getByRole('button', { name: fr.amounts.hide });
   await eye.click();
   await expect(page.locator('main')).not.toContainText(/\d\s€/);
+  await expect(page.getByTestId('tile-pea')).toHaveAttribute('aria-label', /••••/);
   await page.getByRole('button', { name: fr.invest.details('PEA test') }).click();
   await expect(sheet).not.toContainText(/\d\s€/);
   await sheet.getByRole('button', { name: fr.close }).click();
@@ -414,5 +437,113 @@ test('investments are added, edited and deleted, charts follow', async ({ page }
   await expectTotal(50_000);
   await page.reload();
   await expectTotal(50_000);
-  await expect(page.getByTestId('investment')).toHaveCount(5);
+  await expect(rows).toHaveCount(1);
+});
+
+// Fictitious positions, in the broker's columns.
+const HEADER =
+  'name;isin;quantity;buyingPrice;lastPrice;intradayVariation;amount;amountVariation;variation';
+const positions = (rows: string[]) => ({
+  name: 'positions.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(`\uFEFF${[HEADER, ...rows].join('\n')}\n`, 'utf8'),
+});
+const WORLD = 'ETF Monde fictif;FR0000000010;100;220,00;274,00;0;27 400,00;0;0';
+const EUROPE = 'ETF Europe fictif;FR0000000028;100;120,00;113,00;0;11 300,00;0;0';
+
+test('property, loan, holding lines and the broker import', async ({ page }) => {
+  await signIn(page, ALEXIS, '/invest');
+  const sheet = page.getByRole('dialog');
+  const total = page.getByTestId('invest-total');
+  const detail = page.getByTestId('class-detail');
+  const save = async (button: string) => {
+    await sheet.getByRole('button', { name: button, exact: true }).click();
+    await expect(sheet).toBeHidden();
+  };
+
+  await page.getByTestId('class-real_estate').click();
+  await expect(detail).toContainText(fr.wealth.emptyClass);
+  await detail.getByRole('button', { name: fr.invest.add }).click();
+  await sheet.getByLabel(fr.invest.name).fill('Appartement fictif');
+  await sheet.getByLabel(fr.invest.value).fill('265000');
+  await sheet.getByLabel(fr.wealth.purchasePrice).fill('240000');
+  await save(fr.invest.add);
+  await expect(detail).toContainText(/240\s?000\s€/);
+
+  await page.getByRole('button', { name: fr.wealth.addLoan }).click();
+  await sheet.getByLabel(fr.wealth.loanName).fill('Prêt fictif');
+  await sheet.getByLabel(fr.wealth.remaining).fill('300000');
+  await save(fr.wealth.addLoan);
+  // 265 000 + 500 - 300 000: negative, and said so.
+  await expect(total).toContainText(/-34\s?500\s€/);
+  await expect(page.getByText(fr.wealth.debtAboveAssets)).toBeVisible();
+  await expect(page.getByTestId('tile-loan')).toHaveCount(0);
+  await page.getByTestId('loan-bar').click();
+  await expect(page.getByTestId('class-loan')).toHaveAttribute('aria-pressed', 'true');
+  await detail.getByRole('button', { name: fr.wealth.editLoan('Prêt fictif') }).click();
+  await sheet.getByLabel(fr.wealth.remaining).fill('212000');
+  await save(fr.wealth.saveChanges);
+  await expect(total).toContainText(/53\s?500\s€/);
+
+  // A line typed by hand replaces the value of the envelope, after a confirmation.
+  await page.getByTestId('class-pea').click();
+  await detail.getByRole('button', { name: fr.invest.add }).click();
+  await sheet.getByLabel(fr.invest.name).fill('PEA fictif');
+  await sheet.getByLabel(fr.invest.value).fill('10');
+  await save(fr.invest.add);
+  await detail.getByRole('button', { name: fr.wealth.addLineTo('PEA fictif') }).click();
+  await sheet.getByRole('radio', { name: fr.wealth.kinds.cash }).check();
+  await sheet.getByLabel(fr.wealth.lineName).fill('Liquidités PEA');
+  await sheet.getByLabel(fr.wealth.cashAmount).fill('3900');
+  await sheet.getByRole('button', { name: fr.wealth.addLine }).click();
+  await expect(sheet.getByRole('alert')).toContainText(fr.wealth.firstLine);
+  await save(fr.wealth.confirmFirstLine);
+  await expect(total).toContainText(/57\s?400\s€/);
+
+  // Import: preview, then confirmation.
+  const importCsv = async (rows: string[]) => {
+    await detail.getByRole('button', { name: fr.wealth.importCsvTo('PEA fictif') }).click();
+    await sheet.getByLabel(fr.import.file).setInputFiles(positions(rows));
+    await expect(sheet.getByTestId('broker-counts')).toBeVisible();
+  };
+  const confirm = sheet.getByRole('button', { name: fr.import.confirm });
+  await importCsv([WORLD, EUROPE]);
+  await expect(sheet.getByTestId('broker-counts')).toHaveText(fr.broker.counts(2, 0, 0));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.screenshot({ path: 'e2e/screenshots/real-broker-sheet-375.png' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await confirm.click();
+  await expect(sheet.getByText(fr.broker.done(2, 0, 0))).toBeVisible();
+  await sheet.getByRole('button', { name: fr.close }).click();
+  await expect(total).toContainText(/96\s?100\s€/);
+  const lines = detail.getByTestId('holding-line');
+  await expect(lines).toHaveText([/ETF Monde/, /ETF Europe/, /Liquidités PEA/]);
+  await expect(lines.first()).toContainText(/100\s×\s+PRU\s+220,00\s€\s·\s+Cours\s+274,00\s€/);
+  await expect(lines.first()).toContainText(/\+5\s?400\s€\s*\(\+24,6\s%\)/);
+  await expect(lines.nth(1)).toContainText(/−700\s€/);
+
+  // Absent lines are never checked by default; a deletion can be undone.
+  await importCsv([WORLD]);
+  const absent = sheet.getByRole('checkbox', { name: fr.broker.absentLine('ETF Europe fictif') });
+  await expect(absent).not.toBeChecked();
+  await absent.check();
+  await confirm.click();
+  await expect(sheet.getByText(fr.broker.done(0, 0, 1))).toBeVisible();
+  await expect(lines).toHaveCount(2);
+  await sheet.getByRole('button', { name: fr.broker.undo }).click();
+  await expect(sheet.getByText(fr.broker.undone)).toBeVisible();
+  await sheet.getByRole('button', { name: fr.close }).click();
+  await expect(lines).toHaveCount(3);
+
+  // Edit a line, delete it, undo.
+  await detail.getByRole('button', { name: fr.wealth.editLine('ETF Europe fictif') }).click();
+  await sheet.getByLabel(fr.wealth.lastPrice).fill('120,5');
+  await save(fr.wealth.saveChanges);
+  await expect(lines.nth(1)).toContainText(/12\s?050\s€/);
+  await detail.getByRole('button', { name: fr.wealth.editLine('ETF Europe fictif') }).click();
+  await sheet.getByRole('button', { name: fr.wealth.removeLine }).click();
+  await expect(lines).toHaveCount(2);
+  await page.getByRole('button', { name: fr.save.undo }).click();
+  await expect(lines).toHaveCount(3);
+  await capture(page, 'wealth');
 });

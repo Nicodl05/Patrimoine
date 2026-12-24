@@ -9,6 +9,7 @@ export const INVESTMENT_TYPES: readonly InvestmentType[] = [
   'cto',
   'scpi',
   'crypto',
+  'real_estate',
   'other',
 ];
 export const ZONES: readonly Zone[] = [
@@ -36,6 +37,7 @@ const TYPE_TONES: Record<InvestmentType, string> = {
   cto: 'c-violet',
   scpi: 'c-lime',
   crypto: 'c-pink',
+  real_estate: 'c-amber',
   other: 'c-muted',
 };
 

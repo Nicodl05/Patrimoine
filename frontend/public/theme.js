@@ -1,9 +1,12 @@
-// Loaded synchronously in <head>. "auto" needs no attribute: CSS follows the device.
+// Loaded synchronously in <head>. Dark unless chosen otherwise.
+// "auto" needs no attribute: CSS follows the device.
 (function () {
+  var choice = null;
   try {
-    var choice = localStorage.getItem('foyer.theme');
-    if (choice === 'light' || choice === 'dark') document.documentElement.dataset.theme = choice;
+    choice = localStorage.getItem('foyer.theme');
   } catch {
-    // Storage unavailable: stay on "auto".
+    // Storage unavailable: keep the default.
   }
+  if (choice !== 'auto')
+    document.documentElement.dataset.theme = choice === 'light' ? 'light' : 'dark';
 })();

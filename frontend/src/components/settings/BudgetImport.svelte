@@ -158,7 +158,7 @@
         <li class="border-b border-line px-3 py-2 last:border-b-0">
           <div class="flex items-baseline justify-between gap-3">
             <p class="min-w-0 font-semibold break-words">{row.label || '—'}</p>
-            <p class="font-semibold whitespace-nowrap tabular-nums">
+            <p class="font-semibold whitespace-nowrap">
               <Amount cents={row.amount_cents} />{fr.budget.per[row.frequency]}
             </p>
           </div>

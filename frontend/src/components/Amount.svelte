@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { formatAmount } from '../lib/format';
+  import { formatAmount, formatSigned } from '../lib/format';
   import { fr } from '../lib/i18n/fr';
   import { preferences } from '../lib/preferences.svelte';
 
   /** null: nothing known yet. Every amount in HTML goes through this component. */
-  let { cents }: { cents: number | null } = $props();
+  let { cents, signed = false }: { cents: number | null; signed?: boolean } = $props();
 </script>
 
 {#if preferences.hideAmounts}
@@ -12,6 +12,6 @@
 {:else if cents === null}
   <span aria-hidden="true">–&nbsp;€</span><span class="sr-only">{fr.amounts.none}</span>
 {:else}
-  {const text = $derived(formatAmount(cents, { trim: true }))}
-  <span class="tabular-nums">{text.slice(0, -2)}<span class="cur">{text.slice(-2)}</span></span>
+  {const text = $derived(signed ? formatSigned(cents) : formatAmount(cents, { trim: true }))}
+  <span>{text.slice(0, -2)}<span class="cur">{text.slice(-2)}</span></span>
 {/if}

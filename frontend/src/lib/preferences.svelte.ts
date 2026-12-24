@@ -10,7 +10,7 @@ export type Theme = (typeof THEMES)[number];
 const stored = readPreference(THEME_KEY);
 
 export const preferences = $state({
-  theme: THEMES.find((theme) => theme === stored) ?? 'auto',
+  theme: THEMES.find((theme) => theme === stored) ?? 'dark',
   hideAmounts: readPreference(MASK_KEY) === '1',
 });
 

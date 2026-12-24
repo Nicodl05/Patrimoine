@@ -41,3 +41,37 @@ export function formatPercent(shareBp: number): string {
 export function amountInput(cents: number): string {
   return formatAmount(cents, { trim: true }).replace(/[\u202f\u00a0€]/g, '');
 }
+
+/** Typographic minus, and a sign on gains and changes ("±0 €" when nothing moved). */
+export function formatSigned(cents: number): string {
+  const text = formatAmount(Math.abs(cents), { trim: true });
+  if (cents === 0) return `±${text}`;
+  return `${cents < 0 ? '−' : '+'}${text}`;
+}
+
+/** Signed basis points to a percentage with at most one decimal. */
+export function formatGain(bp: number): string {
+  const tenths = Math.round(Math.abs(bp) / 10);
+  const sign = tenths === 0 ? '±' : bp < 0 ? '−' : '+';
+  const decimal = tenths % 10 ? `,${tenths % 10}` : '';
+  return `${sign}${Math.floor(tenths / 10)}${decimal}${NBSP}%`;
+}
+
+/** Exact decimal text of the API ("1234.5") to French, without going through a float. */
+export function formatDecimal(text: string, minDecimals = 0): string {
+  const [whole = '0', decimals = ''] = text.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, GROUP);
+  const padded = decimals.padEnd(minDecimals, '0');
+  return padded ? `${grouped},${padded}` : grouped;
+}
+
+const longMonthFormat = new Intl.DateTimeFormat('fr-FR', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "janvier 2027" from an ISO month (YYYY-MM). */
+export function formatLongMonth(iso: string): string {
+  return longMonthFormat.format(Date.parse(`${iso}-01T00:00:00Z`));
+}

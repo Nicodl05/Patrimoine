@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { amountInput, formatAmount, formatDate, formatMonth, formatPercent } from './format';
+import {
+  amountInput,
+  formatAmount,
+  formatDate,
+  formatDecimal,
+  formatGain,
+  formatMonth,
+  formatPercent,
+  formatSigned,
+} from './format';
 
 describe('formats', () => {
   it('formats cents in French', () => {
@@ -30,5 +39,27 @@ describe('compact formats', () => {
     expect(formatPercent(1_234)).toBe('12\u00a0%');
     expect(formatPercent(20)).toBe('<1\u00a0%');
     expect(formatPercent(0)).toBe('0\u00a0%');
+  });
+});
+
+describe('wealth formats', () => {
+  const plain = (text: string) => text.replace(/[\u202f\u00a0]/g, ' ');
+
+  it('always signs a change', () => {
+    expect(plain(formatSigned(231_000))).toBe('+2 310 €');
+    expect(plain(formatSigned(-24_000))).toBe('−240 €');
+    expect(plain(formatSigned(0))).toBe('±0 €');
+  });
+
+  it('writes gains with one decimal at most', () => {
+    expect(plain(formatGain(950))).toBe('+9,5 %');
+    expect(plain(formatGain(-1200))).toBe('−12 %');
+    expect(plain(formatGain(2))).toBe('±0 %');
+  });
+
+  it('formats decimal texts exactly', () => {
+    expect(plain(formatDecimal('12345.678901'))).toBe('12 345,678901');
+    expect(plain(formatDecimal('101.5', 2))).toBe('101,50');
+    expect(formatDecimal('3')).toBe('3');
   });
 });

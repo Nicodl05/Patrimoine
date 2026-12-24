@@ -6,10 +6,10 @@ from datetime import date
 from sqlalchemy import func, select
 
 from foyer.auth.passwords import PUBLIC_DEMO_PASSWORDS
-from foyer.db.models import Box, BudgetLine, Investment, Member
+from foyer.db.models import Box, BudgetLine, Investment, Loan, Member
 from foyer.domain import budget as rules
 from foyer.domain.investments import AssetClass, InvestmentType, Zone
-from foyer.services import budget, investments, members
+from foyer.services import budget, holdings, investments, loans, members
 from foyer.services.context import AppContext
 
 # Public, fictitious credentials, only ever valid on the demo database.
@@ -133,7 +133,53 @@ _INVESTMENTS: tuple[_Holding, ...] = (
         {},
         {"other": 10_000},
     ),
+    _Holding(
+        "Appartement",
+        "real_estate",
+        None,
+        0,
+        (24_000_000, 24_000_000, 24_200_000, 24_200_000, 24_500_000, 24_500_000),
+        {"france": 10_000},
+        {"real_estate": 10_000},
+    ),
+    _Holding(
+        "CTO Sam",
+        "cto",
+        _SAM,
+        5_000,
+        (250_000, 262_000, 258_000, 271_000, 280_000, 284_000),
+        {"usa": 7_000, "europe_ex_france": 3_000},
+        {"equity": 10_000},
+    ),
 )
+
+
+def _security(name: str, isin: str, quantity: str, cost: str, price: str) -> holdings.LineData:
+    return holdings.LineData(
+        "security", name, isin=isin, quantity=quantity, unit_cost=cost, last_price=price
+    )
+
+
+def _cash(cents: int) -> holdings.LineData:
+    return holdings.LineData("cash", "Liquidités", cash_cents=cents)
+
+
+# Fictitious securities: ZZ is not a country.
+_DEMO_LINES: dict[str, tuple[holdings.LineData, ...]] = {
+    "PEA Alex": (
+        _security("Fonds indiciel Monde (fictif)", "ZZ0000000016", "180", "24.10", "28.35"),
+        _security("Fonds indiciel Europe (fictif)", "ZZ0000000024", "95", "38.50", "41.20"),
+        _cash(31_700),
+    ),
+    "CTO Sam": (
+        _security("Société Exemple (fictive)", "ZZ0000000032", "12.5", "96.00", "88.40"),
+        _security("Fonds indiciel Tech (fictif)", "ZZ0000000040", "40", "37.25", "44.10"),
+        _cash(4_250),
+    ),
+}
+
+# Remaining capital of the fictitious mortgage at the end of each of the last months.
+_DEMO_LOAN = (15_420_000, 15_336_000, 15_252_000, 15_168_000, 15_084_000, 15_000_000)
 
 
 def _month_day(today: date, months_back: int) -> date:
@@ -149,6 +195,23 @@ def seed(ctx: AppContext) -> None:
         members.create_household(ctx.db, DEMO_MEMBERS, ctx.clock, allow_public_passwords=True)
     _seed_budget(ctx)
     _seed_investments(ctx)
+    _seed_loans(ctx)
+
+
+def _seed_loans(ctx: AppContext) -> None:
+    today = investments.today(ctx)
+    with ctx.db.begin() as db:
+        if db.scalar(select(func.count()).select_from(Loan)):
+            return
+        data = loans.LoanData(
+            name="Crédit appartement",
+            remaining_cents=_DEMO_LOAN[0],
+            monthly_payment_cents=112_000,
+        )
+        row = loans.add_loan(db, data, _month_day(today, len(_DEMO_LOAN) - 1))
+        for index, value in enumerate(_DEMO_LOAN[1:], start=1):
+            loans.record(db, row.id, _month_day(today, len(_DEMO_LOAN) - 1 - index), value)
+        row.remaining_cents = _DEMO_LOAN[-1]
 
 
 def _seed_investments(ctx: AppContext) -> None:
@@ -173,6 +236,8 @@ def _seed_investments(ctx: AppContext) -> None:
                 day = _month_day(today, len(values) - 1 - index)
                 investments.record(db, row.id, day, value)
             row.value_cents = values[-1]
+            for line in _DEMO_LINES.get(item.name, ()):
+                holdings.add_line(db, row, line, today)
 
 
 def _seed_budget(ctx: AppContext) -> None:

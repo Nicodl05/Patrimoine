@@ -41,7 +41,13 @@ docker compose exec app foyer reset-password <prénom>
 
 La base est dans le volume Docker `foyer-data` (nom complet : `foyer_foyer-data`), monté sur `/data`. `docker compose down` le conserve ; `docker compose down -v` **efface les données**.
 
+## Placements et patrimoine
+
+La page Invest affiche la vue Carte : patrimoine net (immobilier et crédit compris), variation du mois, détail par classe et lignes de détention.
+
+Les positions d'un PEA ou d'un CTO peuvent être importées depuis le fichier CSV du courtier, avec aperçu (désactivé en mode démo). Aucun cours n'est récupéré automatiquement : les prix se mettent à jour en réimportant le CSV ou à la main, ligne par ligne.
+
 ## Pas encore fait
 
-- Import et export CSV des placements (en attente d'un fichier exemple).
+- Export CSV des placements.
 - Sauvegarde et restauration : aucune commande ni écran pour l'instant.

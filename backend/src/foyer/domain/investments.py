@@ -10,7 +10,9 @@ from typing import Literal, get_args
 
 from foyer.domain.budget import share_bp, split
 
-InvestmentType = Literal["pea", "livret", "assurance_vie", "cto", "scpi", "crypto", "other"]
+InvestmentType = Literal[
+    "pea", "livret", "assurance_vie", "cto", "scpi", "crypto", "real_estate", "other"
+]
 # Display order of the breakdown by type.
 TYPES: tuple[InvestmentType, ...] = get_args(InvestmentType)
 
