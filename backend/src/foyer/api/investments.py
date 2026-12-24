@@ -46,7 +46,8 @@ def get_portfolio(ctx: Context, member: int | None = None) -> schemas.PortfolioO
 
 @router.post("", status_code=201)
 def create_investment(body: schemas.InvestmentCreate, ctx: Context) -> schemas.PortfolioChange:
-    return _change(investments.create(ctx, investments.InvestmentData(**body.model_dump())))
+    fields = investments.with_property(body.model_dump())
+    return _change(investments.create(ctx, investments.InvestmentData(**fields)))  # type: ignore[arg-type]
 
 
 @router.patch("/{investment_id}")

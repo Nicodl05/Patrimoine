@@ -55,16 +55,19 @@
         key: `property-${item.id}`,
         name: item.name,
         label: fr.wealth.editProperty(item.name),
+        action: fr.wealth.sheetShort,
         edit: () => {
           onedit(item);
         },
       })),
-    ...loans
+    // With a property, its sheet holds the loan.
+    ...(properties.length ? [] : loans)
       .filter((item) => !isHalved(item.owner_id))
       .map((item) => ({
         key: `loan-${item.id}`,
         name: item.name,
         label: fr.wealth.editEstateLoan(item.name),
+        action: fr.wealth.edit,
         edit: () => {
           oneditloan(item);
         },
@@ -119,7 +122,7 @@
             aria-label={item.label}
             onclick={item.edit}
           >
-            {fr.wealth.edit}
+            {item.action}
           </button>
         </li>
       {/each}

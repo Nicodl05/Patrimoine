@@ -148,6 +148,25 @@ def test_key_derivation_cost_is_bounded(world: World, tmp_path: Path, log2_n: in
             "VALUES ('x', NULL, 1, '', 10001)",
             "ownership_first_bp",
         ),
+        (
+            "INSERT INTO loans (name, remaining_cents, note, balance_mode) "
+            "VALUES ('x', 1, '', 'auto')",
+            "balance_mode",
+        ),
+        (
+            "INSERT INTO loans (name, remaining_cents, note, duration_months) "
+            "VALUES ('x', 1, '', 0)",
+            "balance_mode",
+        ),
+        (
+            "INSERT INTO loans (name, remaining_cents, note, start_date) "
+            "VALUES ('x', 1, '', '9999-01-01')",
+            "start_date",
+        ),
+        (
+            "INSERT INTO loans (name, remaining_cents, note, rate_bp) VALUES ('x', 1, '', 3.5)",
+            "rate_bp",
+        ),
     ],
 )
 def test_untrusted_content_is_rejected(
@@ -201,7 +220,7 @@ def newer_migrations(tmp_path: Path) -> Path:
     (target / "versions" / "9001_test.py").write_text(
         "from alembic import op\n"
         "revision = '9001'\n"
-        "down_revision = '0009'\n"
+        "down_revision = '0010'\n"
         "def upgrade() -> None:\n"
         "    op.execute('CREATE TABLE extra (id INTEGER PRIMARY KEY)')\n"
     )

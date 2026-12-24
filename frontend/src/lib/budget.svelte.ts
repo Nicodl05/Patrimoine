@@ -39,7 +39,8 @@ export interface Draft {
   order?: { boxId: number; lineIds: number[] };
 }
 
-export type Result = { ok: true; id: number | null } | { ok: false; message: string };
+export type Result =
+  { ok: true; id: number | null } | { ok: false; message: string; field?: string };
 
 interface Write {
   method: Method;
@@ -253,7 +254,8 @@ async function run(): Promise<void> {
       const message = error instanceof Error ? error.message : '';
       store.refused = message;
       queue = queue.slice(1);
-      item.done({ ok: false, message });
+      const field = error instanceof ApiError ? error.field : '';
+      item.done({ ok: false, message, ...(field && { field }) });
     }
   }
   running = false;

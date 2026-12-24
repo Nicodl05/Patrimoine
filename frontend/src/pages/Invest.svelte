@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Amount from '../components/Amount.svelte';
+  import type BrokerImport from '../components/wealth/BrokerImport.svelte';
+  import type PropertySheet from '../components/invest/PropertySheet.svelte';
   import BottomSheet from '../components/BottomSheet.svelte';
   import UndoToast from '../components/budget/UndoToast.svelte';
   import Donut from '../components/charts/Donut.svelte';
   import Evolution from '../components/invest/Evolution.svelte';
   import InvestmentSheet from '../components/invest/InvestmentSheet.svelte';
   import NewInvestment from '../components/invest/NewInvestment.svelte';
-  import BrokerImport from '../components/wealth/BrokerImport.svelte';
   import ClassDetail from '../components/wealth/ClassDetail.svelte';
   import ClassList from '../components/wealth/ClassList.svelte';
   import LineForm from '../components/wealth/LineForm.svelte';
@@ -20,7 +21,7 @@
   import { loadPortfolio, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
   import { classTone, ownerTone, zoneTone } from '../lib/invest';
-  import { inScope } from '../lib/scope.svelte';
+  import { inScope, isHalved } from '../lib/scope.svelte';
   import { readPreference, writePreference } from '../lib/storage';
   import type {
     HoldingLine,
@@ -39,9 +40,26 @@
   let adding = $state<'holding' | 'property' | null>(null);
   let detailsOf = $state<number | null>(null);
   const detailed = $derived(portfolio?.investments.find((item) => item.id === detailsOf));
+  let sheetOf = $state<number | null>(null);
+  const sheet = $derived(portfolio?.investments.find((item) => item.id === sheetOf));
+  /** Loaded on first opening, to keep it out of the main bundle. */
+  let propertySheet = $state<Promise<typeof PropertySheet> | null>(null);
+  function openSheet(id: number) {
+    propertySheet ??= import('../components/invest/PropertySheet.svelte').then(
+      (module) => module.default,
+    );
+    sheetOf = id;
+  }
   /** Line panel: the holder, and the line (null for a new one). */
   let lineOf = $state<{ investment: number; line: number | null } | null>(null);
   let importInto = $state<number | null>(null);
+  let brokerImport = $state<Promise<typeof BrokerImport> | null>(null);
+  function openImport(id: number) {
+    brokerImport ??= import('../components/wealth/BrokerImport.svelte').then(
+      (module) => module.default,
+    );
+    importInto = id;
+  }
   /** Loan panel: null closed, 'new', otherwise the loan. */
   let loanOf = $state<number | 'new' | null>(null);
   const byId = (id: number | null | undefined) =>
@@ -193,7 +211,9 @@
     ondetails={(investment: Investment) => (detailsOf = investment.id)}
     online={(investment: Investment, line: HoldingLine | null) =>
       (lineOf = { investment: investment.id, line: line?.id ?? null })}
-    onimport={(investment: Investment) => (importInto = investment.id)}
+    onimport={(investment: Investment) => {
+      openImport(investment.id);
+    }}
     onloan={(loan: Loan | null) => (loanOf = loan?.id ?? 'new')}
   />
 
@@ -203,7 +223,9 @@
     loans={portfolio.loans}
     onadd={() => (adding = 'property')}
     onloan={() => (loanOf = 'new')}
-    onedit={(property: Investment) => (detailsOf = property.id)}
+    onedit={(property: Investment) => {
+      openSheet(property.id);
+    }}
     oneditloan={(loan: Loan) => (loanOf = loan.id)}
   />
 
@@ -300,6 +322,31 @@
 </BottomSheet>
 
 <BottomSheet
+  bind:open={() => sheet !== undefined, (open) => !open && (sheetOf = null)}
+  title={fr.wealth.sheetShort}
+>
+  {#if sheet && portfolio && propertySheet}
+    {#await propertySheet}
+      <p class="text-muted" role="status">{fr.login.loading}</p>
+    {:then Sheet}
+      {#key sheet.id}
+        <Sheet
+          investment={sheet}
+          loans={portfolio.loans.filter((loan) => !isHalved(loan.owner_id))}
+          members={portfolio.members}
+          onother={() => {
+            detailsOf = sheetOf;
+            sheetOf = null;
+          }}
+        />
+      {/key}
+    {:catch}
+      <p class="text-bad" role="alert">{fr.invest.loadFailed}</p>
+    {/await}
+  {/if}
+</BottomSheet>
+
+<BottomSheet
   bind:open={() => lineHolder !== undefined, (open) => !open && (lineOf = null)}
   title={lineOf?.line === null ? fr.wealth.newLine : (editedLine?.name ?? '')}
 >
@@ -314,10 +361,16 @@
   bind:open={() => importHolder !== undefined, (open) => !open && (importInto = null)}
   title={fr.broker.title}
 >
-  {#if importHolder}
-    {#key importHolder.id}
-      <BrokerImport investment={importHolder} />
-    {/key}
+  {#if importHolder && brokerImport}
+    {#await brokerImport}
+      <p class="text-muted" role="status">{fr.login.loading}</p>
+    {:then Panel}
+      {#key importHolder.id}
+        <Panel investment={importHolder} />
+      {/key}
+    {:catch}
+      <p class="text-bad" role="alert">{fr.invest.loadFailed}</p>
+    {/await}
   {/if}
 </BottomSheet>
 

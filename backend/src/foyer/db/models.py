@@ -157,6 +157,13 @@ class Investment(Base):
     purchase_price_cents: Mapped[int | None]
     # Share of the first member in a common one, in basis points; None is the default.
     ownership_first_bp: Mapped[int | None]
+    # Details of a property; all optional.
+    purchase_date: Mapped[date | None] = mapped_column(Date)
+    notary_fees_cents: Mapped[int | None]
+    surface_m2: Mapped[str | None] = mapped_column(Text)
+    home_insurer: Mapped[str | None] = mapped_column(String(80))
+    home_insurance_cents: Mapped[int | None]
+    home_insurance_frequency: Mapped[str | None] = mapped_column(String(10))
 
 
 class InvestmentSnapshot(Base):
@@ -216,6 +223,18 @@ class Loan(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # As on investments.
     ownership_first_bp: Mapped[int | None]
+    lender: Mapped[str | None] = mapped_column(String(80))
+    principal_cents: Mapped[int | None]
+    rate_bp: Mapped[int | None]
+    # First instalment.
+    start_date: Mapped[date | None] = mapped_column(Date)
+    duration_months: Mapped[int | None]
+    borrower_insurer: Mapped[str | None] = mapped_column(String(80))
+    borrower_insurance_cents: Mapped[int | None]
+    # "auto": the remaining capital is computed, and remaining_cents is not read.
+    balance_mode: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")
+    # Day the loan became automatic: the snapshots before it are its past history.
+    auto_since: Mapped[date | None] = mapped_column(Date)
 
 
 class LoanSnapshot(Base):

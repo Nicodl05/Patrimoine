@@ -15,7 +15,7 @@ from sqlalchemy.types import TypeDecorator, TypeEngine
 
 from foyer.backup.errors import BackupError
 from foyer.db.models import Base
-from foyer.domain import budget, holdings, investments
+from foyer.domain import amortization, budget, holdings, investments, loans
 from foyer.importers.budget_csv import MAX_CENTS
 
 # An investment made of lines adds up to 500 of them.
@@ -35,6 +35,18 @@ _CENTS = {
     ("loans", "monthly_payment_cents"): MAX_CENTS,
     ("loans", "ownership_first_bp"): investments.FULL_BP,
     ("loan_snapshots", "remaining_cents"): MAX_CENTS,
+    ("investments", "notary_fees_cents"): MAX_CENTS,
+    ("investments", "home_insurance_cents"): MAX_CENTS,
+    ("loans", "principal_cents"): MAX_CENTS,
+    ("loans", "rate_bp"): loans.MAX_RATE_BP,
+    ("loans", "duration_months"): amortization.MAX_MONTHS,
+    ("loans", "borrower_insurance_cents"): MAX_CENTS,
+}
+# Dates the computations start from: an absurd one would overflow them.
+_DATES = {
+    ("investments", "purchase_date"),
+    ("loans", "start_date"),
+    ("loans", "auto_since"),
 }
 _ENUMS: dict[tuple[str, str], tuple[str, ...]] = {
     ("boxes", "special_kind"): get_args(budget.BoxKind),
@@ -43,11 +55,14 @@ _ENUMS: dict[tuple[str, str], tuple[str, ...]] = {
     ("investments", "type"): investments.TYPES,
     ("investment_lines", "kind"): get_args(holdings.LineKind),
     ("investment_lines", "price_source"): get_args(holdings.PriceSource),
+    ("investments", "home_insurance_frequency"): get_args(budget.Frequency),
+    ("loans", "balance_mode"): get_args(loans.BalanceMode),
 }
 _DECIMALS = {
     ("investment_lines", "quantity"): holdings.QUANTITY_PLACES,
     ("investment_lines", "unit_cost"): holdings.PRICE_PLACES,
     ("investment_lines", "last_price"): holdings.PRICE_PLACES,
+    ("investments", "surface_m2"): investments.SURFACE_PLACES,
 }
 _ALLOCATIONS: dict[tuple[str, str], tuple[str, ...]] = {
     ("investments", "zones"): investments.ZONES,
@@ -89,7 +104,8 @@ def _rule(table: str, column: str, kind: TypeEngine[object]) -> Callable[[object
         if isinstance(kind, DateTime):
             datetime.fromisoformat(value)
         elif isinstance(kind, Date):
-            date.fromisoformat(value)
+            day = date.fromisoformat(value)
+            return key not in _DATES or loans.FIRST_DAY <= day <= loans.LAST_DAY
         elif isinstance(kind, JSON):
             json.loads(value)
         return True
@@ -122,6 +138,13 @@ def check(connection: sqlite3.Connection) -> None:
     ).fetchone()
     if missing:
         raise BackupError("unacceptable value in budget_lines.percent_first_bp")
+    incomplete = connection.execute(
+        "SELECT 1 FROM loans WHERE duration_months = 0 OR (balance_mode = 'auto' AND"
+        " (principal_cents IS NULL OR rate_bp IS NULL OR start_date IS NULL"
+        " OR duration_months IS NULL OR auto_since IS NULL))"
+    ).fetchone()
+    if incomplete:
+        raise BackupError("unacceptable value in loans.balance_mode")
     for name in ("investments", "loans"):
         personal = connection.execute(
             f"SELECT 1 FROM {name}"  # noqa: S608  # constants

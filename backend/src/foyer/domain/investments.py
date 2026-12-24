@@ -26,6 +26,7 @@ ASSET_CLASSES: tuple[AssetClass, ...] = get_args(AssetClass)
 Unassigned = Literal["unassigned"]
 UNASSIGNED: Unassigned = "unassigned"
 FULL_BP = 10_000
+SURFACE_PLACES = 2
 
 History = Sequence[tuple[date, int]]  # (day, value in cents), oldest first
 

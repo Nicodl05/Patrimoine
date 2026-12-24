@@ -6,8 +6,11 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from foyer.api.budget_schemas import BudgetMemberOut, Cents, Id, _Out, _Patch, _Request
+from foyer.domain.amortization import MAX_MONTHS
+from foyer.domain.budget import Frequency
 from foyer.domain.holdings import LineKind, PriceSource
 from foyer.domain.investments import AssetClass, InvestmentType, Unassigned, Zone
+from foyer.domain.loans import MAX_RATE_BP, BalanceMode
 from foyer.domain.net_worth import WealthClass
 from foyer.services.broker_import import Status
 
@@ -27,6 +30,21 @@ class ShareWrite(_Request):
 Ownership = Annotated[list[ShareWrite], Field(max_length=2)]
 
 
+Surface = Annotated[str, Field(strict=True, pattern=r"^[0-9]{1,9}([.,][0-9]{1,2})?$")]
+RateBp = Annotated[int, Field(strict=True, ge=0, le=MAX_RATE_BP)]
+Months = Annotated[int, Field(strict=True, ge=1, le=MAX_MONTHS)]
+Label = Annotated[str, Field(max_length=200)]
+
+
+class PropertyWrite(_Request):
+    purchase_date: dt.date | None = None
+    notary_fees_cents: Cents | None = None
+    surface_m2: Surface | None = None
+    home_insurer: Label | None = None
+    home_insurance_cents: Cents | None = None
+    home_insurance_frequency: Frequency | None = None
+
+
 class InvestmentCreate(_Request):
     name: str = Field(max_length=200)
     type: InvestmentType
@@ -38,10 +56,11 @@ class InvestmentCreate(_Request):
     asset_classes: dict[AssetClass, BasisPoints] | None = None
     purchase_price_cents: Cents | None = None
     ownership: Ownership | None = None
+    property: PropertyWrite | None = None
 
 
 class InvestmentUpdate(_Patch):
-    _nullable = frozenset({"owner_id", "purchase_price_cents", "ownership"})
+    _nullable = frozenset({"owner_id", "purchase_price_cents", "ownership", "property"})
 
     name: str | None = Field(default=None, max_length=200)
     type: InvestmentType | None = None
@@ -54,6 +73,8 @@ class InvestmentUpdate(_Patch):
     asset_classes: dict[AssetClass, BasisPoints] | None = None
     purchase_price_cents: Cents | None = None
     ownership: Ownership | None = None
+    # A given object replaces all the details.
+    property: PropertyWrite | None = None
 
 
 class LineCreate(_Request):
@@ -81,15 +102,39 @@ class LineUpdate(_Patch):
 
 class LoanCreate(_Request):
     name: str = Field(max_length=200)
-    remaining_cents: Cents
+    # Required unless balance_mode is "auto", where it is ignored.
+    remaining_cents: Cents | None = None
     owner_id: Id | None = None
     monthly_payment_cents: Cents | None = None
     note: str = Field(default="", max_length=2000)
     ownership: Ownership | None = None
+    lender: Label | None = None
+    principal_cents: Cents | None = None
+    rate_bp: RateBp | None = None
+    start_date: dt.date | None = None
+    duration_months: Months | None = None
+    borrower_insurer: Label | None = None
+    borrower_insurance_cents: Cents | None = None
+    balance_mode: BalanceMode | None = None
 
 
 class LoanUpdate(_Patch):
-    _nullable = frozenset({"owner_id", "monthly_payment_cents", "ownership"})
+    _nullable = frozenset(
+        {
+            "owner_id",
+            "remaining_cents",
+            "monthly_payment_cents",
+            "ownership",
+            "lender",
+            "principal_cents",
+            "rate_bp",
+            "start_date",
+            "duration_months",
+            "borrower_insurer",
+            "borrower_insurance_cents",
+            "balance_mode",
+        }
+    )
 
     name: str | None = Field(default=None, max_length=200)
     remaining_cents: Cents | None = None
@@ -97,6 +142,14 @@ class LoanUpdate(_Patch):
     monthly_payment_cents: Cents | None = None
     note: str | None = Field(default=None, max_length=2000)
     ownership: Ownership | None = None
+    lender: Label | None = None
+    principal_cents: Cents | None = None
+    rate_bp: RateBp | None = None
+    start_date: dt.date | None = None
+    duration_months: Months | None = None
+    borrower_insurer: Label | None = None
+    borrower_insurance_cents: Cents | None = None
+    balance_mode: BalanceMode | None = None
 
 
 class BrokerPreviewRequest(_Request):
@@ -142,6 +195,15 @@ class ShareOut(_Out):
     share_bp: int
 
 
+class PropertyOut(_Out):
+    purchase_date: dt.date | None
+    notary_fees_cents: int | None
+    surface_m2: str | None
+    home_insurer: str | None
+    home_insurance_cents: int | None
+    home_insurance_frequency: Frequency | None
+
+
 class InvestmentOut(_Out):
     id: int
     name: str
@@ -160,6 +222,16 @@ class InvestmentOut(_Out):
     gain_cents: int | None
     gain_bp: int | None
     ownership: list[ShareOut] | None
+    property: PropertyOut | None
+    home_insurance_monthly_cents: int | None
+
+
+class LoanComputedOut(_Out):
+    monthly_payment_cents: int
+    remaining_cents: int
+    repaid_cents: int
+    interest_remaining_cents: int
+    end_date: dt.date
 
 
 class LoanOut(_Out):
@@ -172,6 +244,15 @@ class LoanOut(_Out):
     history: list[SnapshotOut]
     ownership: list[ShareOut] | None
     effective_ownership: list[ShareOut]
+    lender: str | None
+    principal_cents: int | None
+    rate_bp: int | None
+    start_date: dt.date | None
+    duration_months: int | None
+    borrower_insurer: str | None
+    borrower_insurance_cents: int | None
+    balance_mode: BalanceMode
+    computed: LoanComputedOut | None
 
 
 class WealthHoldingOut(_Out):

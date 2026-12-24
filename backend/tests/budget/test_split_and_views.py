@@ -221,7 +221,7 @@ def test_demo_figures(world: World) -> None:
             21_200_000,
             15_800_000,
         )
-        assert wealth["change_cents"] == 231_000
+        assert wealth["change_cents"] == 211_266
         assert {g["wealth_class"]: g["value_cents"] for g in wealth["classes"]} == {
             "real_estate": 26_500_000,
             "pea": 4_260_000,

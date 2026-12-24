@@ -169,7 +169,21 @@ export interface Snapshot {
   value_cents: number;
 }
 
+export type BalanceMode = 'auto' | 'manual';
+
+export interface PropertyInfo {
+  purchase_date: string | null;
+  notary_fees_cents: number | null;
+  surface_m2: string | null;
+  home_insurer: string | null;
+  home_insurance_cents: number | null;
+  home_insurance_frequency: Frequency | null;
+}
+
 export interface Investment {
+  /** Real estate only. */
+  property: PropertyInfo | null;
+  home_insurance_monthly_cents: number | null;
   /** Common items only; null: half each. */
   ownership: PercentShare[] | null;
   id: number;
@@ -224,6 +238,22 @@ export interface Loan {
   monthly_payment_cents: number | null;
   note: string;
   history: Snapshot[];
+  lender: string | null;
+  principal_cents: number | null;
+  rate_bp: number | null;
+  start_date: string | null;
+  duration_months: number | null;
+  borrower_insurer: string | null;
+  borrower_insurance_cents: number | null;
+  balance_mode: BalanceMode;
+  /** null when the terms are incomplete. */
+  computed: {
+    monthly_payment_cents: number;
+    remaining_cents: number;
+    repaid_cents: number;
+    interest_remaining_cents: number;
+    end_date: string;
+  } | null;
 }
 
 export interface WealthHolding {

@@ -1592,6 +1592,16 @@
             ],
             "title": "Ownership"
           },
+          "property": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropertyWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "purchase_price_cents": {
             "anyOf": [
               {
@@ -1708,6 +1718,17 @@
             "title": "History",
             "type": "array"
           },
+          "home_insurance_monthly_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurance Monthly Cents"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1755,6 +1776,16 @@
               }
             ],
             "title": "Ownership"
+          },
+          "property": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropertyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "purchase_price_cents": {
             "anyOf": [
@@ -1839,7 +1870,9 @@
           "lines",
           "gain_cents",
           "gain_bp",
-          "ownership"
+          "ownership",
+          "property",
+          "home_insurance_monthly_cents"
         ],
         "title": "InvestmentOut",
         "type": "object"
@@ -1937,6 +1970,16 @@
               }
             ],
             "title": "Ownership"
+          },
+          "property": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropertyWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "purchase_price_cents": {
             "anyOf": [
@@ -2182,9 +2225,108 @@
         "title": "LineUpdateOp",
         "type": "object"
       },
+      "LoanComputedOut": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "interest_remaining_cents": {
+            "title": "Interest Remaining Cents",
+            "type": "integer"
+          },
+          "monthly_payment_cents": {
+            "title": "Monthly Payment Cents",
+            "type": "integer"
+          },
+          "remaining_cents": {
+            "title": "Remaining Cents",
+            "type": "integer"
+          },
+          "repaid_cents": {
+            "title": "Repaid Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "monthly_payment_cents",
+          "remaining_cents",
+          "repaid_cents",
+          "interest_remaining_cents",
+          "end_date"
+        ],
+        "title": "LoanComputedOut",
+        "type": "object"
+      },
       "LoanCreate": {
         "additionalProperties": false,
         "properties": {
+          "balance_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Mode"
+          },
+          "borrower_insurance_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrower Insurance Cents"
+          },
+          "borrower_insurer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrower Insurer"
+          },
+          "duration_months": {
+            "anyOf": [
+              {
+                "maximum": 480.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Months"
+          },
+          "lender": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lender"
+          },
           "monthly_payment_cents": {
             "anyOf": [
               {
@@ -2237,22 +2379,117 @@
             ],
             "title": "Ownership"
           },
+          "principal_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Principal Cents"
+          },
+          "rate_bp": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Bp"
+          },
           "remaining_cents": {
-            "maximum": 100000000000.0,
-            "minimum": 0.0,
-            "title": "Remaining Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Cents"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           }
         },
         "required": [
-          "name",
-          "remaining_cents"
+          "name"
         ],
         "title": "LoanCreate",
         "type": "object"
       },
       "LoanOut": {
         "properties": {
+          "balance_mode": {
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "title": "Balance Mode",
+            "type": "string"
+          },
+          "borrower_insurance_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrower Insurance Cents"
+          },
+          "borrower_insurer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrower Insurer"
+          },
+          "computed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoanComputedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Months"
+          },
           "effective_ownership": {
             "items": {
               "$ref": "#/components/schemas/foyer__api__investment_schemas__ShareOut"
@@ -2270,6 +2507,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "lender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lender"
           },
           "monthly_payment_cents": {
             "anyOf": [
@@ -2315,9 +2563,43 @@
             ],
             "title": "Ownership"
           },
+          "principal_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Principal Cents"
+          },
+          "rate_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Bp"
+          },
           "remaining_cents": {
             "title": "Remaining Cents",
             "type": "integer"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           }
         },
         "required": [
@@ -2329,7 +2611,16 @@
           "note",
           "history",
           "ownership",
-          "effective_ownership"
+          "effective_ownership",
+          "lender",
+          "principal_cents",
+          "rate_bp",
+          "start_date",
+          "duration_months",
+          "borrower_insurer",
+          "borrower_insurance_cents",
+          "balance_mode",
+          "computed"
         ],
         "title": "LoanOut",
         "type": "object"
@@ -2337,6 +2628,71 @@
       "LoanUpdate": {
         "additionalProperties": false,
         "properties": {
+          "balance_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Mode"
+          },
+          "borrower_insurance_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrower Insurance Cents"
+          },
+          "borrower_insurer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrower Insurer"
+          },
+          "duration_months": {
+            "anyOf": [
+              {
+                "maximum": 480.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Months"
+          },
+          "lender": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lender"
+          },
           "monthly_payment_cents": {
             "anyOf": [
               {
@@ -2402,6 +2758,32 @@
             ],
             "title": "Ownership"
           },
+          "principal_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Principal Cents"
+          },
+          "rate_bp": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Bp"
+          },
           "remaining_cents": {
             "anyOf": [
               {
@@ -2414,6 +2796,18 @@
               }
             ],
             "title": "Remaining Cents"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           }
         },
         "title": "LoanUpdate",
@@ -2952,6 +3346,177 @@
           "wealth"
         ],
         "title": "PortfolioOut",
+        "type": "object"
+      },
+      "PropertyOut": {
+        "properties": {
+          "home_insurance_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurance Cents"
+          },
+          "home_insurance_frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "monthly",
+                  "quarterly",
+                  "annual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurance Frequency"
+          },
+          "home_insurer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurer"
+          },
+          "notary_fees_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notary Fees Cents"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date"
+          },
+          "surface_m2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface M2"
+          }
+        },
+        "required": [
+          "purchase_date",
+          "notary_fees_cents",
+          "surface_m2",
+          "home_insurer",
+          "home_insurance_cents",
+          "home_insurance_frequency"
+        ],
+        "title": "PropertyOut",
+        "type": "object"
+      },
+      "PropertyWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "home_insurance_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurance Cents"
+          },
+          "home_insurance_frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "monthly",
+                  "quarterly",
+                  "annual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurance Frequency"
+          },
+          "home_insurer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurer"
+          },
+          "notary_fees_cents": {
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notary Fees Cents"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date"
+          },
+          "surface_m2": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,9}([.,][0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface M2"
+          }
+        },
+        "title": "PropertyWrite",
         "type": "object"
       },
       "RealEstateOut": {

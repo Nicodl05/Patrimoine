@@ -21,6 +21,8 @@
     note: loan?.note ?? '',
   }))();
 
+  // Computed by the server: neither typed nor sent.
+  const auto = $derived(loan?.balance_mode === 'auto');
   let name = $state(initial.name);
   let remaining = $state(initial.remaining);
   let payment = $state(initial.payment);
@@ -41,15 +43,17 @@
     const remaining_cents = parseAmount(remaining);
     const monthly_payment_cents = payment.trim() ? parseAmount(payment) : null;
     if (!name.trim()) error = fr.budget.nameRequired;
-    else if (remaining_cents === null || (payment.trim() && monthly_payment_cents === null))
+    else if (
+      !auto &&
+      (remaining_cents === null || (payment.trim() && monthly_payment_cents === null))
+    )
       error = fr.budget.invalidAmount;
     else if (!busy) {
       error = '';
       busy = true;
       const body = {
         name: name.trim(),
-        remaining_cents,
-        monthly_payment_cents,
+        ...(auto ? {} : { remaining_cents, monthly_payment_cents }),
         owner_id: ownerId,
         note: note.trim(),
         ...(ownerId === null && ownership !== undefined ? { ownership } : {}),
@@ -70,7 +74,10 @@
     {fr.wealth.loanName}
     <input class="field" bind:value={name} maxlength="80" autocomplete="off" />
   </label>
-  <div class="grid grid-cols-2 gap-2">
+  {#if auto}
+    <p class="text-sm text-muted">{fr.wealth.autoBalance}</p>
+  {/if}
+  <div class={['grid grid-cols-2 gap-2', auto && 'hidden']}>
     <label class="grid content-end gap-1 text-sm text-muted">
       {fr.wealth.remaining}
       <input

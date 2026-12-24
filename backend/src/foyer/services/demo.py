@@ -177,8 +177,10 @@ _DEMO_LINES: dict[str, tuple[holdings.LineData, ...]] = {
     ),
 }
 
-# Remaining capital of the fictitious mortgage at the end of each of the last months.
-_DEMO_LOAN = (21_620_000, 21_536_000, 21_452_000, 21_368_000, 21_284_000, 21_200_000)
+# The fictitious mortgage: 212,000 euros remain whenever the demo is seeded.
+_LOAN_PRINCIPAL_CENTS = 23_449_067
+_LOAN_PAID_MONTHS = 36
+_HISTORY_MONTHS = 5  # as the investments
 
 
 def _month_day(today: date, months_back: int) -> date:
@@ -208,13 +210,27 @@ def _seed_loans(ctx: AppContext) -> None:
             return
         data = loans.LoanData(
             name="Crédit appartement",
-            remaining_cents=_DEMO_LOAN[0],
-            monthly_payment_cents=112_000,
+            lender="Banque Exemple",
+            principal_cents=_LOAN_PRINCIPAL_CENTS,
+            rate_bp=195,
+            start_date=_month_day(today, _LOAN_PAID_MONTHS - 1),
+            duration_months=300,
+            borrower_insurer="Assurance Exemple",
+            borrower_insurance_cents=3_800,
+            balance_mode="auto",
         )
-        row = loans.add_loan(db, data, _month_day(today, len(_DEMO_LOAN) - 1))
-        for index, value in enumerate(_DEMO_LOAN[1:], start=1):
-            loans.record(db, row.id, _month_day(today, len(_DEMO_LOAN) - 1 - index), value)
-        row.remaining_cents = _DEMO_LOAN[-1]
+        loans.add_loan(db, data, _month_day(today, _HISTORY_MONTHS))
+
+
+def _demo_property(today: date) -> investments.PropertyData:
+    return investments.PropertyData(
+        purchase_date=_month_day(today, _LOAN_PAID_MONTHS),
+        notary_fees_cents=1_850_000,
+        surface_m2="62.5",
+        home_insurer="Assurance Exemple",
+        home_insurance_cents=24_600,
+        home_insurance_frequency="annual",
+    )
 
 
 def _seed_investments(ctx: AppContext) -> None:
@@ -235,6 +251,7 @@ def _seed_investments(ctx: AppContext) -> None:
                 asset_classes=item.asset_classes,
                 purchase_price_cents=item.purchase_price_cents,
                 ownership=None if item.ownership is None else _shares(ids, item.ownership),
+                property=_demo_property(today) if item.type == "real_estate" else None,
             )
             row = investments.add_investment(db, data, _month_day(today, len(values) - 1))
             for index, value in enumerate(values[1:], start=1):

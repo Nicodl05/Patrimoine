@@ -27,7 +27,7 @@ Le cœur de l'app est une page de **box modifiables**. Une box = un type de dép
 
 ### Plus tard, à ne pas construire
 
-Tableau d'amortissement et détail du prêt immobilier, cours de bourse automatiques, devises autres que l'euro, assistant IA, accès depuis l'extérieur de la maison.
+Tableau d'amortissement détaillé du prêt immobilier (échéance par échéance), cours de bourse automatiques, devises autres que l'euro, assistant IA, accès depuis l'extérieur de la maison.
 
 ### Jamais
 
@@ -185,8 +185,8 @@ La page Budget donne la vue globale, regroupée par box ; Détail présente **ch
 
 - Saisie manuelle, de plusieurs sources : nom, type (assurance-vie, PEA, CTO, SCPI, immobilier, livret, crypto, autre), propriétaire (un membre ou commun), valeur actuelle, versement mensuel, note.
 - Au départ, quatre lignes à 0 € : assurance-vie, PEA, CTO, SCPI.
-- Immobilier : valeur estimée saisie à la main, prix d'achat facultatif.
-- Crédit : nom, propriétaire (un membre ou commun), capital restant dû saisi à la main, mensualité facultative, note.
+- Immobilier : valeur estimée saisie à la main, prix d'achat facultatif. Détails facultatifs : date d'achat, frais de notaire, surface, assurance habitation (assureur, montant mensuel, trimestriel ou annuel, ramené au mois).
+- Crédit : nom, propriétaire (un membre ou commun), capital restant dû, mensualité facultative, note. Détails facultatifs : prêteur, montant emprunté, taux annuel, date de première échéance, durée (480 mois au plus), assurance emprunteur (assureur, montant mensuel). Le capital restant dû est saisi à la main, ou calculé à la demande à partir du montant, du taux, de la date et de la durée (taux fixe, mensualités constantes hors assurance). Aucune ligne de budget n'est créée.
 
 **Lignes de détention**
 

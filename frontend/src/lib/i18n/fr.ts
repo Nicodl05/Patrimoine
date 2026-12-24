@@ -365,6 +365,8 @@ export const fr = {
     addProperty: 'Ajouter un appartement',
     noProperty: 'Vous possédez un appartement ? Ajoutez-le pour suivre le capital détenu.',
     edit: 'Modifier',
+    sheetShort: 'Fiche appartement',
+    autoBalance: 'Capital restant dû et mensualité calculés depuis la fiche appartement.',
     editProperty: (name: string) => `Modifier le bien ${name}`,
     editEstateLoan: (name: string) => `Modifier le prêt ${name}`,
     ownedBy: (name: string) => `Capital détenu par ${name}`,

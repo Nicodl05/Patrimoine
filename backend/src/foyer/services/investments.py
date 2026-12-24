@@ -24,10 +24,11 @@ from foyer.db.models import (
     LoanSnapshot,
     Member,
 )
+from foyer.domain import amortization, net_worth
 from foyer.domain import holdings as line_rules
 from foyer.domain import investments as rules
-from foyer.domain import net_worth
-from foyer.domain.budget import share_bp
+from foyer.domain import loans as loan_rules
+from foyer.domain.budget import Frequency, monthly_cents, share_bp
 from foyer.domain.member_view import HALF_BP, Part, Share, first_part, first_parts
 from foyer.importers.budget_csv import ODD_SPACES
 from foyer.services.budget import UNDO_RETENTION, MemberView, check_text, check_undoable
@@ -45,6 +46,18 @@ TYPES_WITHOUT_LINES = ("livret", "real_estate")
 
 
 @dataclass(frozen=True)
+class PropertyData:
+    """Optional details of a property; the surface is a decimal text."""
+
+    purchase_date: date | None = None
+    notary_fees_cents: int | None = None
+    surface_m2: str | None = None
+    home_insurer: str | None = None
+    home_insurance_cents: int | None = None
+    home_insurance_frequency: Frequency | None = None  # None counts as monthly
+
+
+@dataclass(frozen=True)
 class InvestmentData:
     """The editable fields of an investment."""
 
@@ -59,6 +72,7 @@ class InvestmentData:
     asset_classes: dict[rules.AssetClass, int] | None = None
     purchase_price_cents: int | None = None  # properties only
     ownership: list[Share] | None = None  # common ones only; None stands for 50/50
+    property: PropertyData | None = None  # properties only; replaced as a whole
 
 
 @dataclass(frozen=True)
@@ -94,6 +108,7 @@ class InvestmentView(InvestmentData):
     lines: tuple[LineView, ...] = ()  # securities first, cash last
     gain_cents: int | None = None  # over the securities
     gain_bp: int | None = None
+    home_insurance_monthly_cents: int | None = None
 
 
 @dataclass(frozen=True)
@@ -107,6 +122,15 @@ class LoanView:
     history: tuple[SnapshotView, ...]
     ownership: list[Share] | None
     effective_ownership: list[Share]  # what is counted, defaults applied
+    lender: str | None
+    principal_cents: int | None
+    rate_bp: int | None
+    start_date: date | None
+    duration_months: int | None
+    borrower_insurer: str | None
+    borrower_insurance_cents: int | None
+    balance_mode: loan_rules.BalanceMode
+    computed: amortization.Computed | None  # None while the inputs are incomplete
 
 
 @dataclass(frozen=True)
@@ -250,6 +274,27 @@ def _data(row: Investment, ids: list[int]) -> InvestmentData:
         asset_classes=cast("dict[rules.AssetClass, int]", dict(row.asset_classes)),
         purchase_price_cents=row.purchase_price_cents,
         ownership=stored_shares(ids, row.ownership_first_bp),
+        property=_property(row),
+    )
+
+
+def _property(row: Investment) -> PropertyData | None:
+    details = PropertyData(
+        purchase_date=row.purchase_date,
+        notary_fees_cents=row.notary_fees_cents,
+        surface_m2=row.surface_m2,
+        home_insurer=row.home_insurer,
+        home_insurance_cents=row.home_insurance_cents,
+        home_insurance_frequency=cast("Frequency | None", row.home_insurance_frequency),
+    )
+    return None if details == PropertyData() else details
+
+
+def _home_insurance_monthly(details: PropertyData | None) -> int | None:
+    if details is None or details.home_insurance_cents is None:
+        return None
+    return monthly_cents(
+        details.home_insurance_cents, details.home_insurance_frequency or "monthly"
     )
 
 
@@ -368,7 +413,8 @@ def _investment_view(
     costs = [line.cost_cents for line in lines if line.cost_cents is not None]
     gain = sum(line.gain_cents or 0 for line in lines) if costs else None
     return InvestmentView(
-        **asdict(data),
+        **{**asdict(data), "property": data.property},
+        home_insurance_monthly_cents=_home_insurance_monthly(data.property),
         id=row.id,
         share_bp=share_bp(data.value_cents, total),
         history=tuple(SnapshotView(*point) for point in history),
@@ -388,12 +434,22 @@ def _default_loan_bp(properties: list[Investment]) -> int:
     return HALF_BP
 
 
-def _loans(db: Session, ids: list[int], default_bp: int) -> list[LoanView]:
-    histories: dict[int, list[SnapshotView]] = {}
+def loan_terms(row: Loan) -> amortization.Terms | None:
+    """What the computation needs, or None while something is missing."""
+    if (
+        row.principal_cents is None
+        or row.rate_bp is None
+        or row.start_date is None
+        or row.duration_months is None
+    ):
+        return None
+    return amortization.Terms(row.principal_cents, row.rate_bp, row.start_date, row.duration_months)
+
+
+def _loans(db: Session, ids: list[int], default_bp: int, day: date) -> list[LoanView]:
+    histories: dict[int, list[tuple[date, int]]] = {}
     for item in db.scalars(select(LoanSnapshot).order_by(LoanSnapshot.on_date)):
-        histories.setdefault(item.loan_id, []).append(
-            SnapshotView(item.on_date, item.remaining_cents)
-        )
+        histories.setdefault(item.loan_id, []).append((item.on_date, item.remaining_cents))
     query = select(Loan).where(Loan.deleted_at.is_(None)).order_by(Loan.id)
 
     def effective(row: Loan) -> int:
@@ -401,20 +457,41 @@ def _loans(db: Session, ids: list[int], default_bp: int) -> list[LoanView]:
             return rules.FULL_BP if row.owner_id == ids[0] else 0
         return default_bp if row.ownership_first_bp is None else row.ownership_first_bp
 
-    return [
-        LoanView(
+    def view(row: Loan) -> LoanView:
+        terms = loan_terms(row)
+        computed = None if terms is None else amortization.compute(terms, day)
+        history = histories.get(row.id, [])
+        remaining = row.remaining_cents
+        payment = row.monthly_payment_cents
+        if row.balance_mode == "auto" and terms is not None and computed is not None:
+            remaining = computed.remaining_cents
+            payment = computed.monthly_payment_cents
+            # Computed, never stored: it follows a correction of the terms.
+            since = row.auto_since or day
+            history = [point for point in history if point[0] < since]
+            history += amortization.history(terms, since, day)
+        return LoanView(
             id=row.id,
             name=row.name,
             owner_id=row.owner_id,
-            remaining_cents=row.remaining_cents,
-            monthly_payment_cents=row.monthly_payment_cents,
+            remaining_cents=remaining,
+            monthly_payment_cents=payment,
             note=row.note,
-            history=tuple(histories.get(row.id, ())),
+            history=tuple(SnapshotView(*point) for point in history),
             ownership=stored_shares(ids, row.ownership_first_bp),
             effective_ownership=shares(ids, effective(row)),
+            lender=row.lender,
+            principal_cents=row.principal_cents,
+            rate_bp=row.rate_bp,
+            start_date=row.start_date,
+            duration_months=row.duration_months,
+            borrower_insurer=row.borrower_insurer,
+            borrower_insurance_cents=row.borrower_insurance_cents,
+            balance_mode=cast("loan_rules.BalanceMode", row.balance_mode),
+            computed=computed,
         )
-        for row in db.scalars(query)
-    ]
+
+    return [view(row) for row in db.scalars(query)]
 
 
 def _first_bp(row: Investment, first_member: int) -> int:
@@ -422,6 +499,26 @@ def _first_bp(row: Investment, first_member: int) -> int:
     if row.owner_id is not None:
         return rules.FULL_BP if row.owner_id == first_member else 0
     return HALF_BP if row.ownership_first_bp is None else row.ownership_first_bp
+
+
+def _cut_optional(cut: _Cut, value: int | None) -> int | None:
+    return None if value is None else cut.of(value)
+
+
+def _cut_computed(
+    cut: _Cut, computed: amortization.Computed | None
+) -> amortization.Computed | None:
+    if computed is None:
+        return None
+    principal = computed.remaining_cents + computed.repaid_cents
+    remaining = cut.of(computed.remaining_cents)
+    return replace(
+        computed,
+        monthly_payment_cents=cut.of(computed.monthly_payment_cents),
+        remaining_cents=remaining,
+        repaid_cents=cut.of(principal) - remaining,
+        interest_remaining_cents=cut.of(computed.interest_remaining_cents),
+    )
 
 
 def _member_investments(
@@ -438,12 +535,19 @@ def _member_investments(
     _, monthly = _cuts([items[key].monthly_contribution_cents for key in keys], weights, index)
     for key, cut, value, contribution in zip(keys, cuts, values, monthly, strict=True):
         item = items[key]
-        price = item.purchase_price_cents
+        details = item.property
+        if details is not None:
+            details = replace(
+                details,
+                notary_fees_cents=_cut_optional(cut, details.notary_fees_cents),
+                home_insurance_cents=_cut_optional(cut, details.home_insurance_cents),
+            )
         items[key] = replace(
             item,
             value_cents=value,
             monthly_contribution_cents=contribution,
-            purchase_price_cents=None if price is None else cut.of(price),
+            purchase_price_cents=_cut_optional(cut, item.purchase_price_cents),
+            property=details,
         )
         # Same direction over time, so that an unchanged value shows no change.
         histories[key] = [(day, cut.of(amount)) for day, amount in histories[key]]
@@ -466,12 +570,14 @@ def _member_loans(loans: list[LoanView], ids: list[int], index: int) -> list[Loa
     )
     result = []
     for loan, cut, value in zip(own, cuts, remaining, strict=True):
-        payment = loan.monthly_payment_cents
         result.append(
             replace(
                 loan,
                 remaining_cents=value,
-                monthly_payment_cents=None if payment is None else cut.of(payment),
+                monthly_payment_cents=_cut_optional(cut, loan.monthly_payment_cents),
+                principal_cents=_cut_optional(cut, loan.principal_cents),
+                borrower_insurance_cents=_cut_optional(cut, loan.borrower_insurance_cents),
+                computed=_cut_computed(cut, loan.computed),
                 history=tuple(
                     SnapshotView(point.date, cut.of(point.value_cents)) for point in loan.history
                 ),
@@ -629,7 +735,7 @@ def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Port
     for item in db.scalars(select(InvestmentSnapshot).order_by(InvestmentSnapshot.on_date)):
         if item.investment_id in histories:
             histories[item.investment_id].append((item.on_date, item.value_cents))
-    loans = _loans(db, ids, _default_loan_bp(properties))
+    loans = _loans(db, ids, _default_loan_bp(properties), day)
     cuts: dict[int, _Cut] = {}
     if index is not None:
         cuts = _member_investments(rows, items, histories, bps, index)
@@ -711,7 +817,33 @@ def _allocation[K: str](values: Mapping[K, int], location: str) -> dict[K, int]:
     return {key: value for key, value in values.items() if value}
 
 
-def _normalise(db: Session, data: InvestmentData) -> InvestmentData:
+def optional_text(value: str | None, label: str, location: str) -> str | None:
+    """A free optional field; blank means none."""
+    if value is None or not value.translate(ODD_SPACES).strip():
+        return None
+    return check_text(value, NAME_MAX, label, location)
+
+
+def _normalise_property(details: PropertyData, day: date) -> PropertyData:
+    bought = details.purchase_date
+    if bought is not None and not loan_rules.FIRST_DAY <= bought <= day:
+        raise InvalidInputError(
+            "La date d'achat doit être comprise entre 1900 et aujourd'hui", "property.purchase_date"
+        )
+    surface = details.surface_m2
+    if surface is not None:
+        number = line_rules.stored_decimal(surface.replace(",", "."), rules.SURFACE_PLACES)
+        if number is None or number <= 0:
+            raise InvalidInputError("Surface invalide", "property.surface_m2")
+        surface = line_rules.plain(number)
+    return replace(
+        details,
+        surface_m2=surface,
+        home_insurer=optional_text(details.home_insurer, "L'assureur", "property.home_insurer"),
+    )
+
+
+def _normalise(db: Session, data: InvestmentData, day: date) -> InvestmentData:
     name = check_text(data.name, NAME_MAX, "Le nom du placement", "name")
     note = data.note.translate(ODD_SPACES).strip()
     if len(note) > NOTE_MAX:
@@ -730,6 +862,9 @@ def _normalise(db: Session, data: InvestmentData) -> InvestmentData:
         purchase_price_cents=data.purchase_price_cents if data.type == "real_estate" else None,
         zones=_allocation(data.zones or {}, "zones"),
         asset_classes=_allocation(asset_classes, "asset_classes"),
+        property=None
+        if data.type != "real_estate" or data.property is None
+        else _normalise_property(data.property, day),
     )
 
 
@@ -744,6 +879,16 @@ def _apply(row: Investment, data: InvestmentData, ids: list[int]) -> None:
     row.asset_classes = cast("dict[str, int]", dict(data.asset_classes or {}))
     row.purchase_price_cents = data.purchase_price_cents
     row.ownership_first_bp = first_bp_of(ids, data.ownership)
+    for field, value in asdict(data.property or PropertyData()).items():
+        setattr(row, field, value)
+
+
+def with_property(fields: dict[str, object]) -> dict[str, object]:
+    """Turn the received details of a property into `PropertyData`."""
+    details = fields.get("property")
+    if not isinstance(details, dict):
+        return fields
+    return {**fields, "property": PropertyData(**details)}
 
 
 def with_cleared_ownership(changes: dict[str, object]) -> dict[str, object]:
@@ -769,7 +914,7 @@ def record(db: Session, investment_id: int, day: date, value_cents: int) -> None
 def add_investment(db: Session, data: InvestmentData, day: date) -> Investment:
     """Add an investment with the first point of its history, dated `day`."""
     row = Investment()
-    _apply(row, _normalise(db, data), member_ids(db))
+    _apply(row, _normalise(db, data, day), member_ids(db))
     db.add(row)
     db.flush()
     record(db, row.id, day, row.value_cents)
@@ -790,8 +935,8 @@ def update(
         row = get_investment(db, investment_id)
         previous = row.value_cents
         ids = member_ids(db)
-        merged = replace(_data(row, ids), **with_cleared_ownership(changes))  # type: ignore[arg-type]
-        data = _normalise(db, merged)
+        merged = replace(_data(row, ids), **with_cleared_ownership(with_property(changes)))  # type: ignore[arg-type]
+        data = _normalise(db, merged, today(ctx))
         if live_lines(db, row.id):
             if data.value_cents != previous:
                 raise InvalidInputError("La valeur vient des lignes : modifiez-les", "value_cents")

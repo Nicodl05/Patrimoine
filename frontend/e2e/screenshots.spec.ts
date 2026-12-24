@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fiche } from '../src/lib/i18n/fiche';
 import { fr } from '../src/lib/i18n/fr';
 import { PAGE_PATHS } from './paths';
 
@@ -39,6 +40,15 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: fr.invest.details('PEA Nico') }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await shot('investsheet');
+      await page.goto('/invest');
+      await page.getByRole('button', { name: fr.wealth.editProperty('Appartement') }).click();
+      await expect(page.getByRole('dialog').getByLabel(fiche.name)).toBeVisible();
+      await shot('property');
+      await page.getByRole('dialog').getByRole('radio', { name: fiche.modes.auto }).check();
+      await page.getByRole('dialog').getByLabel(fiche.lender).scrollIntoViewIfNeeded();
+      await shot('property-loan');
+      await page.getByRole('dialog').getByLabel(fiche.borrowerAmount).scrollIntoViewIfNeeded();
+      await shot('property-insurance');
       await page.goto('/budget');
       await expect(page.getByTestId('donut-total')).toBeVisible();
       await page.screenshot({
