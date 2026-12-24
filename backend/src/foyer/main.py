@@ -81,7 +81,8 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
                 app.state.context = context
                 app.state.engine = db_engine
                 app.state.data_lock = lock
-                yield
+                async with backup.automatic_backups(app, context):
+                    yield
             finally:
                 db_engine.dispose()
 
@@ -108,6 +109,7 @@ def create_app(settings: Settings, clock: Clock = utc_now) -> FastAPI:
     app.include_router(investments.lines_router)
     app.include_router(investments.loans_router)
     app.include_router(backup.router)
+    app.include_router(backup.status_router)
     app.router.default = spa_app(settings.static_dir)
     # Added first, hence innermost: the upload check reads the database, behind the gate.
     app.add_middleware(RestoreUploadMiddleware, guard=app.state.upload_guard)

@@ -102,14 +102,14 @@ def test_fixed_shares_must_add_up(tab: Browser) -> None:
 
 def test_preview_then_confirm(tab: Browser) -> None:
     salary = _placeholder(tab, "Revenus", "Salaire Alex", owner=1)
-    rent = _placeholder(tab, "Logement", "Loyer ou prêt")
+    mortgage = _placeholder(tab, "Logement", "Prêt immobilier")
     before = _budget(tab)
 
     preview = tab.post(PREVIEW, {"content": VALID}).json()
     assert preview["valid"], preview
     assert preview["missing_boxes"] == ["Animaux"]
     assert preview["replaced_count"] == 2
-    assert [row["replaces_line_id"] for row in preview["rows"][:3]] == [salary, None, rent]
+    assert [row["replaces_line_id"] for row in preview["rows"][:3]] == [salary, None, mortgage]
     assert _budget(tab) == before
 
     refused = tab.post(CONFIRM, {"content": VALID})
@@ -124,7 +124,7 @@ def test_preview_then_confirm(tab: Browser) -> None:
     assert result["created_boxes"] == ["Animaux"]
     data = result["budget"]
     assert data == _budget(tab)
-    assert [line["id"] for line in _box(data, "Logement")["lines"]] == [rent]
+    assert [line["id"] for line in _box(data, "Logement")["lines"]] == [mortgage]
     assert _box(data, "Revenus")["monthly_cents"] == 500_000
     assert [s["amount_cents"] for s in _box(data, "Alimentation")["lines"][0]["shares"]] == [
         6001,

@@ -54,8 +54,17 @@ class Manifest:
 
 def _remove_workdirs(data_dir: Path, *, older_than: float) -> None:
     for stale in data_dir.glob(f"{WORK_PREFIX}*"):
-        if time.time() - stale.stat().st_mtime >= older_than:
+        try:
+            age = time.time() - stale.stat().st_mtime
+        except FileNotFoundError:  # removed meanwhile by another operation
+            continue
+        if age >= older_than:
             shutil.rmtree(stale, ignore_errors=True)
+
+
+def remove_stale_workdirs(directory: Path) -> None:
+    """Drop the scratch directories a killed process left in `directory`."""
+    _remove_workdirs(directory, older_than=STALE_SECONDS)
 
 
 def cleanup_leftovers(database_path: Path, lock: DataLock) -> None:

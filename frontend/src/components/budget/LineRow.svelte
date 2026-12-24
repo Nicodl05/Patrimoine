@@ -4,6 +4,7 @@
   import { parseAmount } from '../../lib/amount';
   import { amountInput, formatShare } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
+  import type { TypedSplit } from '../../lib/split';
   import type { Frequency, Line, LinePatch, Member } from '../../lib/types';
   import { scope } from '../../lib/scope.svelte';
   import { dropMark, sorting, sortKey, sortStart, type Handle } from '../../lib/sort.svelte';
@@ -12,6 +13,8 @@
   import Icon from '../Icon.svelte';
   import FrequencySelect from './FrequencySelect.svelte';
   import OwnerTag from './OwnerTag.svelte';
+  import SplitChoice from './SplitChoice.svelte';
+  import SplitEditor from './SplitEditor.svelte';
 
   type Field = 'name' | 'amount';
 
@@ -50,6 +53,35 @@
     ids: order.ids,
     name,
   });
+
+  const splitMode = $derived(patch.split_mode ?? line.split_mode);
+  const choosable = $derived(periodic && ownerId === null && members.length === 2);
+  // The members' amounts are typed: the line's total is the server's.
+  const byAmounts = $derived(ownerId === null && splitMode === 'fixed');
+  let asked = $state<TypedSplit | null>(null);
+  const editor = $derived(asked ?? (byAmounts && editing === 'amount' ? 'fixed' : null));
+
+  function choose(mode: 'equal' | TypedSplit) {
+    if (view.editing?.lineId === line.id) view.editing = null;
+    error = '';
+    asked = mode === 'equal' ? null : mode;
+    if (mode === 'equal' && splitMode !== 'equal') send({ split_mode: 'equal' });
+  }
+
+  async function closeEditor() {
+    const mode = editor;
+    asked = null;
+    if (view.editing?.lineId === line.id) view.editing = null;
+    await tick();
+    const pressed = row.querySelector<HTMLElement>('[role="group"] [aria-pressed="true"]');
+    (mode === 'fixed' && byAmounts
+      ? row.querySelector<HTMLElement>('[data-edit="amount"]')
+      : pressed
+    )?.focus();
+  }
+
+  const save = (change: LinePatch) =>
+    write('PATCH', `/api/lines/${line.id}`, change, { lineId: line.id, patch: change });
 
   // "60 / 40", in the order of the members.
   const split = $derived(
@@ -292,7 +324,7 @@
           periodic ? '@[24rem]:col-start-3' : '@[17rem]:col-start-3',
         ]}
       >
-        {#if editing === 'amount'}
+        {#if editing === 'amount' && !byAmounts}
           <div class="w-24">{@render input('amount', fr.budget.editAmount(line.name))}</div>
         {:else}
           <button
@@ -301,7 +333,7 @@
             data-empty={amount === 0 ? '' : undefined}
             class="min-h-11 w-full min-w-11 cursor-text rounded-[10px] px-1 text-right whitespace-nowrap
             hover:bg-soft sm:pointer-fine:min-h-[34px]"
-            aria-label={fr.budget.editAmount(name)}
+            aria-label={byAmounts ? fr.line.typeShares(name) : fr.budget.editAmount(name)}
             aria-describedby="amount-{line.id}"
             onclick={() => {
               edit('amount');
@@ -349,15 +381,18 @@
           <Icon name="close" class="size-3.5" />
         </button>
       </div>
-      {#if split || viewer || (frequency !== 'monthly' && amount !== 0) || (!extra && line.is_provision)}
-        <p
+      {#if choosable || split || viewer || (frequency !== 'monthly' && amount !== 0) || (!extra && line.is_provision)}
+        <div
           class={[
-            'col-span-3 row-start-3 text-xs text-muted',
+            'col-span-3 row-start-3 flex flex-wrap items-center gap-x-2 text-xs text-muted',
             periodic
               ? '@[24rem]:col-span-5 @[24rem]:row-start-2'
               : '@[17rem]:col-span-4 @[17rem]:row-start-2',
           ]}
         >
+          {#if choosable}
+            <SplitChoice value={splitMode} label={fr.line.splitFor(name)} onchoose={choose} />
+          {/if}
           {#if split}
             <span class="whitespace-nowrap" data-testid="split-hint">
               <span class="sr-only">
@@ -389,9 +424,14 @@
           {#if !extra && line.is_provision}
             <span class="rounded-[4px] bg-soft px-1.5 py-0.5">{fr.budget.provision}</span>
           {/if}
-        </p>
+        </div>
       {/if}
     </div>
+    {#if editor && ownerId === null}
+      {#key editor}
+        <SplitEditor mode={editor} {line} {members} {save} onclose={() => void closeEditor()} />
+      {/key}
+    {/if}
     {@render extra?.()}
     {#if error && editing}
       <p class="pb-2 text-sm text-bad" role="alert">

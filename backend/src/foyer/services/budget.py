@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from foyer.db.models import Box, BudgetLine, Member
 from foyer.domain import budget as rules
-from foyer.importers.budget_csv import ODD_SPACES
+from foyer.importers.budget_csv import MAX_CENTS, ODD_SPACES
 from foyer.services.context import AppContext
 from foyer.services.errors import ConflictError, InvalidInputError, NotFoundError
 
@@ -31,7 +31,7 @@ class LineData:
 
     box_id: int
     name: str
-    amount_cents: int
+    amount_cents: int | None  # None: derived from the fixed shares
     frequency: rules.Frequency = "monthly"
     owner_id: int | None = None
     split_mode: rules.SplitMode = "equal"
@@ -556,6 +556,26 @@ def _line(db: Session, line_id: int) -> BudgetLine:
     return row
 
 
+def _fixed_split(data: LineData, members: Sequence[int]) -> tuple[rules.Pair | None, int]:
+    """The fixed shares in member order, and the line amount they must add up to."""
+    shares = data.fixed_shares
+    if shares is not None and set(shares) != set(members):
+        raise InvalidInputError("Indiquez un montant pour chaque membre", "fixed_shares")
+    fixed = None if shares is None else (shares[members[0]], shares[members[1]])
+    amount = data.amount_cents
+    if amount is None and fixed is not None:
+        # Fixed shares are monthly; the line amount is per period of its frequency.
+        amount = sum(fixed) * rules.MONTHS[data.frequency]
+        if amount > MAX_CENTS:
+            raise InvalidInputError("Ce montant est trop élevé", "fixed_shares")
+    try:
+        rules.split(rules.monthly_cents(amount or 0, data.frequency), "fixed", fixed=fixed)
+    except rules.SplitError as exc:
+        raise InvalidInputError(str(exc), "fixed_shares") from None
+    # `split` rejected missing shares, so the amount is known here.
+    return fixed, cast("int", amount)
+
+
 def normalise_line(data: LineData, members: Sequence[int]) -> LineData:
     """Validate the resulting state of a line and drop what does not apply to it."""
     name = check_text(data.name, LINE_NAME_MAX, "Le libellé", "name")
@@ -566,6 +586,8 @@ def normalise_line(data: LineData, members: Sequence[int]) -> LineData:
         if data.owner_id not in members:
             raise InvalidInputError("Ce membre n'existe pas", "owner_id")
         # A personal line has no split: it starts again at 50/50 if it becomes common.
+        if data.amount_cents is None:
+            raise InvalidInputError("Indiquez le montant", "amount_cents")
         return replace(
             data,
             name=name,
@@ -574,18 +596,9 @@ def normalise_line(data: LineData, members: Sequence[int]) -> LineData:
             fixed_shares=None,
             percent_shares=None,
         )
-    fixed = None
+    fixed, amount = None, data.amount_cents
     if data.split_mode == "fixed":
-        shares = data.fixed_shares
-        if shares is not None and set(shares) != set(members):
-            raise InvalidInputError("Indiquez un montant pour chaque membre", "fixed_shares")
-        fixed = None if shares is None else (shares[members[0]], shares[members[1]])
-        try:
-            rules.split(
-                rules.monthly_cents(data.amount_cents, data.frequency), "fixed", fixed=fixed
-            )
-        except rules.SplitError as exc:
-            raise InvalidInputError(str(exc), "fixed_shares") from None
+        fixed, amount = _fixed_split(data, members)
     percent = None
     if data.split_mode == "percent":
         given = data.percent_shares
@@ -596,9 +609,12 @@ def normalise_line(data: LineData, members: Sequence[int]) -> LineData:
             rules.split(0, "percent", percent=percent)
         except rules.SplitError as exc:
             raise InvalidInputError(str(exc), "percent_shares") from None
+    if amount is None:
+        raise InvalidInputError("Indiquez le montant", "amount_cents")
     return replace(
         data,
         name=name,
+        amount_cents=amount,
         note=note,
         fixed_shares=data.fixed_shares if fixed else None,
         percent_shares=data.percent_shares if percent else None,
@@ -609,7 +625,7 @@ def _apply(row: BudgetLine, data: LineData, members: Sequence[int]) -> None:
     shares = data.fixed_shares
     row.box_id = data.box_id
     row.name = data.name
-    row.amount_cents = data.amount_cents
+    row.amount_cents = cast("int", data.amount_cents)  # set by normalise_line
     row.frequency = data.frequency
     row.owner_id = data.owner_id
     row.split_mode = data.split_mode
@@ -676,6 +692,17 @@ def change_line(db: Session, line_id: int, changes: dict[str, object]) -> Budget
     row = _line(db, line_id)
     current = _data(row, members)
     data = replace(current, **changes)  # type: ignore[arg-type]
+    if (
+        "amount_cents" not in changes
+        and changes.get("fixed_shares") is not None
+        and data.fixed_shares is not None
+        and data.split_mode == "fixed"
+        and data.owner_id is None
+        # An amount that already matches is kept: deriving it again could move it by a cent.
+        and rules.monthly_cents(cast("int", current.amount_cents), data.frequency)
+        != sum(data.fixed_shares.values())
+    ):
+        data = replace(data, amount_cents=None)
     if data.box_id != current.box_id:
         _check_same_nature(_box(db, current.box_id), _box(db, data.box_id))
         row.position = _next_position(db, data.box_id)

@@ -91,3 +91,17 @@ export function parseShare(text: string): number | null {
   const bp = Number((match[1] ?? '') + (match[2] ?? '').padEnd(2, '0'));
   return bp <= 10_000 ? bp : null;
 }
+
+const dateTimeFormat = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Europe/Paris',
+});
+
+/** "24/12/2026 à 00:05" from an ISO instant, in Paris time. */
+export function formatDateTime(iso: string): string {
+  const parts = Object.fromEntries(
+    dateTimeFormat.formatToParts(Date.parse(iso)).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.day}/${parts.month}/${parts.year} à ${parts.hour}:${parts.minute}`;
+}

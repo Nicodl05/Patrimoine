@@ -671,3 +671,29 @@ test('a restored backup brings back exactly the exported data', async ({ page },
   await expect(box(page, 'Animaux')).toBeVisible();
   await expect(box(page, 'Après sauvegarde')).toHaveCount(0);
 });
+
+test('settings show the automatic backup state and warn when it lags', async ({ page }) => {
+  await signIn(page, ALEXIS, '/parametres');
+  const backup = page.getByRole('region', { name: fr.backup.title });
+  // The throwaway server has no passphrase.
+  await expect(backup.getByText(fr.autoBackup.reasons.no_passphrase)).toBeVisible();
+  await expect(backup.getByText(fr.autoBackup.warning)).toBeHidden();
+
+  await page.route('**/api/backup/status', (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        reason: null,
+        last_success_at: '2020-01-01T08:00:00Z',
+        last_error: 'erreur fictive',
+        retention_days: 30,
+      },
+    }),
+  );
+  await page.reload();
+  await expect(backup.getByText(fr.autoBackup.warning)).toBeVisible();
+  await expect(backup.getByText(fr.autoBackup.stale)).toBeVisible();
+  await expect(backup.getByText(fr.autoBackup.lastError('erreur fictive'))).toBeVisible();
+  await expect(backup.getByText(fr.autoBackup.folder(30))).toBeVisible();
+  await capture(page, 'backup-auto');
+});

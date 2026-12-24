@@ -29,7 +29,7 @@ describe('write queue', () => {
 
   it('keeps the typed values until a retry succeeds, in order', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('offline'));
-    const first = write('PATCH', '/api/lines/1', {}, { lineId: 1, patch: { name: 'Loyer' } });
+    const first = write('PATCH', '/api/lines/1', {}, { lineId: 1, patch: { name: 'Prêt' } });
     const second = write(
       'POST',
       '/api/lines',
@@ -39,7 +39,7 @@ describe('write queue', () => {
     await vi.waitFor(() => {
       expect(store.status).toBe('failed');
     });
-    expect(pendingPatch(1)).toEqual({ name: 'Loyer' });
+    expect(pendingPatch(1)).toEqual({ name: 'Prêt' });
     expect(pendingLines(2)).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 

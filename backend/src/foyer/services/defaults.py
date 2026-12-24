@@ -22,7 +22,7 @@ DEFAULT_LINES: dict[str, tuple[_Line, ...]] = {
     ),
     "Impôts": (("Impôt sur le revenu {name}", "monthly", False, True),),
     "Logement": (
-        ("Loyer ou prêt", "monthly", False, False),
+        ("Prêt immobilier", "monthly", False, False),
         ("Charges", "quarterly", False, False),
         ("Taxe foncière", "annual", False, False),
         ("Électricité & gaz", "monthly", False, False),

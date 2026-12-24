@@ -100,18 +100,12 @@ test('a box with three lines takes under 30 seconds and everything follows', asy
     'false',
   );
 
-  // Details: quarterly shows both values, a wrong fixed split is refused.
+  // Details: quarterly shows both values; typed parts make the amount read-only.
   await card.getByRole('button', { name: fr.budget.details('Croquettes') }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(fr.line.frequencies.quarterly).check();
   await dialog.getByLabel(fr.line.splits.fixed).check();
-  await dialog.getByLabel(fr.line.fixedShare('Nico')).fill('1');
-  await dialog.getByLabel(fr.line.fixedShare('Maëlys')).fill('1');
-  errors = [];
-  await dialog.getByRole('button', { name: fr.line.save }).click();
-  await expect(dialog.getByRole('alert')).toContainText('333,33');
-  expect(errors.every((text) => text.includes('422'))).toBe(true);
-  errors = [];
+  await expect(dialog.getByLabel(fr.budget.amount, { exact: true })).not.toBeEditable();
   await dialog.getByLabel(fr.line.fixedShare('Nico')).fill('200');
   await dialog.getByLabel(fr.line.fixedShare('Maëlys')).fill('133,33');
   await dialog.getByRole('button', { name: fr.line.save }).click();

@@ -148,14 +148,16 @@
           <span class="min-w-0 break-words">
             {line.name} <span class="text-xs">({fr.budget.pending})</span>
           </span>
-          <span class="whitespace-nowrap">
-            <Amount cents={line.amount_cents} />{fr.budget.per[line.frequency]}
-          </span>
+          {#if line.amount_cents !== undefined}
+            <span class="whitespace-nowrap">
+              <Amount cents={line.amount_cents} />{fr.budget.per[line.frequency]}
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>
   {:else}
     <p class="py-1 text-sm text-muted">{fr.budget.emptyBox}</p>
   {/if}
-  <AddLine {box} />
+  <AddLine {box} members={budget.members} />
 </section>

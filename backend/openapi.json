@@ -184,14 +184,82 @@
         "title": "BackupRestoreRequest",
         "type": "object"
       },
+      "BackupStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_passphrase",
+                  "passphrase_too_short",
+                  "demo",
+                  "folder_not_writable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "reason",
+          "last_success_at",
+          "last_error",
+          "retention_days"
+        ],
+        "title": "BackupStatus",
+        "type": "object"
+      },
       "BatchLineCreate": {
         "additionalProperties": false,
         "properties": {
           "amount_cents": {
-            "maximum": 100000000000.0,
-            "minimum": 0.0,
-            "title": "Amount Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
           },
           "box_id": {
             "maximum": 9007199254740992.0,
@@ -289,8 +357,7 @@
         },
         "required": [
           "box_id",
-          "name",
-          "amount_cents"
+          "name"
         ],
         "title": "BatchLineCreate",
         "type": "object"
@@ -4227,10 +4294,17 @@
         "additionalProperties": false,
         "properties": {
           "amount_cents": {
-            "maximum": 100000000000.0,
-            "minimum": 0.0,
-            "title": "Amount Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 100000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
           },
           "box_id": {
             "maximum": 9007199254740992.0,
@@ -4328,8 +4402,7 @@
         },
         "required": [
           "box_id",
-          "name",
-          "amount_cents"
+          "name"
         ],
         "title": "LineCreate",
         "type": "object"
@@ -5226,6 +5299,27 @@
           }
         },
         "summary": "Restore Backup",
+        "tags": [
+          "backup"
+        ]
+      }
+    },
+    "/api/backup/status": {
+      "get": {
+        "operationId": "backup_status_api_backup_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Backup Status",
         "tags": [
           "backup"
         ]

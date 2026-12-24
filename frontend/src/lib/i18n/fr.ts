@@ -154,12 +154,17 @@ export const fr = {
       fixed: 'Montants fixes',
       percent: 'Pourcentages',
     },
+    splitShort: { equal: '50/50', percent: '%', fixed: 'montants' },
+    splitFor: (name: string) => `Répartition de ${name}`,
+    typeShares: (name: string) => `Saisir les montants de chacun pour ${name}`,
+    total: 'Total',
+    apply: 'Valider',
     percentShare: (name: string) => `Part de ${name}, en %`,
     percentHint: 'La seconde part se complète pour faire 100 %.',
     invalidShare: 'Pourcentage illisible. Exemple : 60',
     splitOf: (parts: string) => `Répartition : ${parts}`,
     fixedShare: (name: string) => `Part de ${name} par mois`,
-    fixedHint: 'La somme des deux parts doit égaler le montant mensuel.',
+    fixedHint: 'Le total de la ligne est la somme des deux parts : l’app le calcule.',
     currentShares: 'Parts actuelles par mois',
     countsInSplit: 'Compte dans la répartition selon les revenus',
     provision: 'Provision (dépense irrégulière)',
@@ -492,6 +497,29 @@ export const fr = {
     unreachable:
       'Le serveur ne répond pas. Rechargez la page et vérifiez vos données avant de réessayer.',
     wait: (seconds: number) => `Réessayez dans ${seconds} s.`,
+  },
+  autoBackup: {
+    title: 'Sauvegarde automatique',
+    loading: 'Vérification…',
+    unavailable: 'État de la sauvegarde automatique indisponible.',
+    enabled: 'La sauvegarde automatique est activée.',
+    disabled: 'La sauvegarde automatique est désactivée.',
+    reasons: {
+      no_passphrase:
+        'Aucune phrase secrète n’est configurée. Pour l’activer, voir « Sauvegarde automatique » dans le fichier README.',
+      passphrase_too_short:
+        'La phrase secrète configurée est trop courte (20 caractères au moins). Voir le fichier README.',
+      demo: 'Le mode démo ne sauvegarde pas : les données sont fictives.',
+      folder_not_writable:
+        'L’application ne peut pas écrire dans le dossier ~/FoyerSauvegardes. Voir le fichier README.',
+    },
+    lastSuccess: (date: string) => `Dernière sauvegarde réussie : le ${date}.`,
+    never: 'Aucune sauvegarde automatique réussie pour l’instant.',
+    warning: 'Attention, vos données ne sont peut-être pas sauvegardées.',
+    stale: 'La dernière sauvegarde réussie date de plus de 48 heures.',
+    lastError: (error: string) => `Dernière erreur : ${error}`,
+    folder: (days: number) =>
+      `Fichiers chiffrés dans le dossier ~/FoyerSauvegardes, conservés ${days} jours.`,
   },
   colors: {
     '#2563eb': 'Bleu',

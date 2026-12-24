@@ -74,7 +74,8 @@ PercentShares = Annotated[list[PercentShare], Field(min_length=2, max_length=2)]
 class LineCreate(_Request):
     box_id: Id
     name: str = Field(max_length=200)
-    amount_cents: Cents
+    # May be omitted for a fixed split: the fixed shares then give the amount.
+    amount_cents: Cents | None = None
     frequency: Frequency = "monthly"
     owner_id: Id | None = None
     split_mode: SplitMode = "equal"

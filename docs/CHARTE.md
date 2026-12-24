@@ -190,7 +190,7 @@ Composants SVG maison, avec `d3-shape` et `d3-scale`.
 
 - moins de 80 % : « Reste 65 € », neutre ;
 - de 80 % à moins de 100 % : « Reste 35 € », `--warn` ;
-- exactement 100 % : « Payé », neutre (un loyer payé n'est pas une alerte) ;
+- exactement 100 % : « Payé », neutre (une mensualité payée n'est pas une alerte) ;
 - plus de 100 % : « +32 € », barre et texte `--bad` ;
 - dépense irrégulière : « Provision », neutre.
 

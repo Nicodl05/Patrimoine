@@ -22,8 +22,11 @@ import type {
   InvestmentPatch,
   Line,
   LinePatch,
+  PercentShare,
   Portfolio,
   PortfolioChange,
+  Share,
+  SplitMode,
 } from './types';
 
 export interface Draft {
@@ -31,7 +34,16 @@ export interface Draft {
   lineId?: number;
   patch?: LinePatch;
   /** Line being created. */
-  newLine?: { box_id: number; name: string; amount_cents: number; frequency: Frequency };
+  newLine?: {
+    box_id: number;
+    name: string;
+    /** Left out when the members' amounts are typed: the server totals them. */
+    amount_cents?: number;
+    frequency: Frequency;
+    split_mode?: SplitMode;
+    fixed_shares?: Share[];
+    percent_shares?: PercentShare[];
+  };
   /** Existing investment being changed. */
   investmentId?: number;
   investment?: InvestmentPatch;

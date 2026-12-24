@@ -1,10 +1,12 @@
-"""Encrypted backup download and restore. Request bodies are never logged."""
+"""Encrypted backup download, restore and automatic copies. Request bodies are never logged."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+import asyncio
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager, suppress
+from dataclasses import asdict
 from functools import partial
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from sqlalchemy import Engine
 
 from foyer.api import schemas
@@ -19,7 +21,7 @@ from foyer.api.problems import ProblemError
 from foyer.backup.errors import BackupError, Reason
 from foyer.backup.service import StagedRestore
 from foyer.db.lock import DataLock
-from foyer.services import backup, investments
+from foyer.services import auto_backup, backup, investments
 from foyer.services.context import AppContext
 from foyer.services.errors import WrongPasswordError
 
@@ -97,6 +99,42 @@ def export_backup(
         media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+# Outside `router`: the status is also answered in demo mode.
+status_router = APIRouter(
+    prefix=BACKUP_PATH, tags=["backup"], dependencies=[Depends(require_session)]
+)
+
+
+@status_router.get("/status")
+def backup_status(request: Request) -> schemas.BackupStatus:
+    automatic: auto_backup.AutoBackup = request.app.state.auto_backup
+    return schemas.BackupStatus(**asdict(automatic.status()))
+
+
+async def _backup_loop(automatic: auto_backup.AutoBackup, gate: RestoreGate) -> None:
+    """Check at startup, then hourly. The gate slot keeps a restore from overlapping."""
+    while True:
+        async with gate.shared():
+            await run_to_completion(automatic.run_if_due)
+        await asyncio.sleep(auto_backup.CHECK_SECONDS)
+
+
+@asynccontextmanager
+async def automatic_backups(app: FastAPI, ctx: AppContext) -> AsyncIterator[None]:
+    """Run the backup task while the app serves; demo mode has none."""
+    app.state.auto_backup = auto_backup.AutoBackup(ctx)
+    if ctx.settings.demo:
+        yield
+        return
+    task = asyncio.create_task(_backup_loop(app.state.auto_backup, app.state.gate))
+    try:
+        yield
+    finally:
+        task.cancel()  # a backup being written is waited for
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 def _apply_and_close(

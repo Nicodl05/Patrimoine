@@ -49,6 +49,14 @@ class BackupRestoreRequest(_Request):
     content_base64: str = Field(min_length=1, repr=False)
 
 
+class BackupStatus(BaseModel):
+    enabled: bool
+    reason: Literal["no_passphrase", "passphrase_too_short", "demo", "folder_not_writable"] | None
+    last_success_at: datetime | None
+    last_error: str | None
+    retention_days: int
+
+
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
 

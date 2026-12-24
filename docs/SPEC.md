@@ -263,6 +263,7 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
 - Port publié sur `127.0.0.1` uniquement : l'app ne s'ouvre pour l'instant que sur la machine qui l'héberge.
 - Aucun appel vers l'extérieur : polices, icônes et scripts sont inclus dans l'app.
 - Sauvegarde téléchargeable, chiffrée par mot de passe. Restauration après confirmation.
+- Sauvegarde automatique quotidienne, chiffrée, dans un dossier de la machine hôte, conservée 30 jours. Désactivée sans fichier de phrase secrète et en mode démo.
 - Les vraies données, exports, sauvegardes et `.env` ne vont jamais dans Git.
 
 ### Import du budget
@@ -311,7 +312,7 @@ _Terminé quand_ :
 - les données sont toujours là après un redémarrage du conteneur.
 
 **Étape 2 — Import / export et sauvegarde**
-Export CSV des placements, sauvegarde et restauration (nouvelles tables comprises).
+Export CSV des placements, sauvegarde (manuelle et automatique) et restauration (nouvelles tables comprises).
 
 _Terminé quand_ : importer deux fois le même fichier ne crée aucun doublon, et une sauvegarde restaurée redonne exactement les mêmes données.
 

@@ -15,8 +15,13 @@ services:
       FOYER_STATIC_DIR: /app/static
       # 1 = demo mode (fictitious data in a separate database).
       FOYER_DEMO: "${FOYER_DEMO:-0}"
+      # Daily encrypted backup; disabled while the passphrase file does not exist.
+      FOYER_BACKUP_DIR: /backups
+      FOYER_BACKUP_PASSPHRASE_FILE: /run/foyer-secrets/backup-passphrase
     volumes:
       - foyer-data:/data
+      - ${HOME}/.config/foyer:/run/foyer-secrets:ro
+      - ${HOME}/FoyerSauvegardes:/backups
     tmpfs:
       - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
     restart: unless-stopped

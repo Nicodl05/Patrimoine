@@ -4,6 +4,7 @@
   import { reset } from '../../lib/budget.svelte';
   import { fr } from '../../lib/i18n/fr';
   import { session, signedOut } from '../../lib/session.svelte';
+  import AutoBackup from './AutoBackup.svelte';
 
   const MIN_LENGTH = 20;
   // The server's limit: a bigger file is refused before it is read.
@@ -140,6 +141,8 @@
     <p class="mt-2 text-sm text-muted">{fr.backup.demo}</p>
   {:else}
     <p class="mt-1 text-sm text-muted">{fr.backup.intro}</p>
+
+    <AutoBackup />
 
     <form class="mt-4 grid gap-3" novalidate onsubmit={exportBackup}>
       <h3 class="font-semibold">{fr.backup.exportTitle}</h3>

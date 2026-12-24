@@ -3,21 +3,15 @@
   import { parseAmount } from '../../lib/amount';
   import { colorClass, natureOf } from '../../lib/boxes';
   import { write } from '../../lib/budget.svelte';
-  import { amountInput, formatShare, parseShare } from '../../lib/format';
+  import { amountInput } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
-  import type {
-    Budget,
-    Frequency,
-    Line,
-    LinePatch,
-    PercentShare,
-    Share,
-    SplitMode,
-  } from '../../lib/types';
+  import { splitPatch, splitValues } from '../../lib/split';
+  import type { Budget, Frequency, Line, LinePatch, SplitMode } from '../../lib/types';
   import { remove } from '../../lib/ui.svelte';
   import Amount from '../Amount.svelte';
   import Icon from '../Icon.svelte';
   import SaveStatus from './SaveStatus.svelte';
+  import SplitFields from './SplitFields.svelte';
 
   let { line, budget, onclose }: { line: Line; budget: Budget; onclose: () => void } = $props();
 
@@ -39,25 +33,10 @@
   let owner = $state(initial.owner_id ?? 0);
   let frequency = $state<Frequency>(initial.frequency);
   let split = $state<SplitMode>(initial.split_mode);
-  let fixed = $state(
-    members.map((member) => {
-      const share = initial.fixed_shares?.find((item) => item.member_id === member.id);
-      return share ? amountInput(share.amount_cents) : '';
-    }),
-  );
-  let percents = $state(
-    members.map((member) =>
-      formatShare(
-        initial.percent_shares?.find((item) => item.member_id === member.id)?.share_bp ?? 5000,
-      ),
-    ),
-  );
-
-  // Two members: typing one share fills the other up to 100.
-  function complement(index: number) {
-    const bp = parseShare(percents[index] ?? '');
-    if (bp !== null && members.length === 2) percents[1 - index] = formatShare(10_000 - bp);
-  }
+  let fixed = $state(splitValues('fixed', members, initial));
+  let percents = $state(splitValues('percent', members, initial));
+  // The members' amounts are typed: the total is the server's, shown only.
+  const byAmounts = $derived(!owner && split === 'fixed');
 
   let countsInSplit = $state(initial.counts_in_split);
   let provision = $state(initial.is_provision);
@@ -68,14 +47,14 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     error = '';
-    const cents = parseAmount(amount);
+    const cents = byAmounts ? null : parseAmount(amount);
     if (!name.trim()) error = fr.budget.nameRequired;
-    else if (cents === null) error = fr.budget.invalidAmount;
-    if (error || cents === null || busy) return;
+    else if (!byAmounts && cents === null) error = fr.budget.invalidAmount;
+    if (error || busy) return;
 
     const patch: LinePatch = {
       name: name.trim(),
-      amount_cents: cents,
+      ...(cents !== null && { amount_cents: cents }),
       box_id: boxId,
       owner_id: owner || null,
       frequency,
@@ -85,29 +64,13 @@
     if (incomeLine) patch.counts_in_split = countsInSplit;
     if (!owner) {
       patch.split_mode = split;
-      if (split === 'fixed') {
-        const shares: Share[] = [];
-        members.forEach((member, index) => {
-          const value = parseAmount(fixed[index] ?? '');
-          if (value !== null) shares.push({ member_id: member.id, amount_cents: value });
-        });
-        if (shares.length !== members.length) {
-          error = fr.budget.invalidAmount;
+      if (split === 'fixed' || split === 'percent') {
+        const detail = splitPatch(split, split === 'fixed' ? fixed : percents, members);
+        if (typeof detail === 'string') {
+          error = detail;
           return;
         }
-        patch.fixed_shares = shares;
-      }
-      if (split === 'percent') {
-        const shares = members.map((member, index) => ({
-          member_id: member.id,
-          share_bp: parseShare(percents[index] ?? ''),
-        }));
-        const valid = shares.filter((item): item is PercentShare => item.share_bp !== null);
-        if (valid.length !== members.length) {
-          error = fr.line.invalidShare;
-          return;
-        }
-        patch.percent_shares = valid;
+        Object.assign(patch, detail);
       }
     }
     busy = true;
@@ -148,6 +111,7 @@
       <input
         class="field text-base text-text text-right"
         bind:value={amount}
+        readonly={byAmounts}
         inputmode="decimal"
         maxlength="20"
         autocomplete="off"
@@ -202,40 +166,11 @@
         {/each}
       </div>
       {#if split === 'percent'}
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          {#each members as member, index (member.id)}
-            <label class="grid content-end gap-1 text-sm">
-              {fr.line.percentShare(member.name)}
-              <input
-                class="field text-base text-text text-right"
-                bind:value={percents[index]}
-                oninput={() => {
-                  complement(index);
-                }}
-                inputmode="decimal"
-                maxlength="6"
-                autocomplete="off"
-              />
-            </label>
-          {/each}
-        </div>
+        <div class="mt-3"><SplitFields mode="percent" {members} bind:values={percents} /></div>
         <p class="mt-1 text-xs text-muted">{fr.line.percentHint}</p>
       {/if}
       {#if split === 'fixed'}
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          {#each members as member, index (member.id)}
-            <label class="grid gap-1 text-sm">
-              {fr.line.fixedShare(member.name)}
-              <input
-                class="field text-base text-text text-right"
-                bind:value={fixed[index]}
-                inputmode="decimal"
-                maxlength="20"
-                autocomplete="off"
-              />
-            </label>
-          {/each}
-        </div>
+        <div class="mt-3"><SplitFields mode="fixed" {members} bind:values={fixed} /></div>
         <p class="mt-1 text-xs text-muted">{fr.line.fixedHint}</p>
       {/if}
       {#if initial.owner_id === null}
