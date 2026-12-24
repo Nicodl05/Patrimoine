@@ -61,8 +61,7 @@
     {:else}
       <aside
         aria-label={fr.charts.title}
-        class="grid min-w-0 items-start gap-4 sm:max-lg:grid-cols-2 lg:sticky lg:top-[calc(var(--sim-h,0px)+1rem)] lg:col-start-2
-          lg:row-start-1 lg:max-h-[calc(100dvh-var(--bar-h)-var(--sim-h,0px)-2rem)] lg:overflow-y-auto"
+        class="grid min-w-0 items-start gap-4 sm:max-lg:grid-cols-2 lg:col-start-2 lg:row-start-1"
       >
         <Charts {budget} />
       </aside>

@@ -134,14 +134,28 @@ def test_status(remainder: int, income: int, expected: str) -> None:
     assert rules.status(remainder, income) == expected
 
 
-@pytest.mark.parametrize(("count", "slices"), [(8, 8), (9, 8), (12, 8)])
-def test_pie_groups_beyond_eight(count: int, slices: int) -> None:
+@pytest.mark.parametrize("count", [1, 9, 17, 40])
+def test_pie_has_one_slice_per_box(count: int) -> None:
     boxes = [rules.BoxInfo(i, f"b{i}", "other", "gray") for i in range(1, count + 1)]
-    total, result = rules.pie(boxes, {box.id: box.id * 100 for box in boxes})
-    assert len(result) == slices
+    total, result = rules.pie(boxes, {box.id: box.id * 101 for box in boxes})
+    assert [item.box_id for item in result] == [box.id for box in reversed(boxes)]
+    assert all(item.box_ids == (item.box_id,) for item in result)
     assert sum(item.amount_cents for item in result) == total
-    assert sorted(i for item in result for i in item.box_ids) == [box.id for box in boxes]
-    assert (result[-1].name == rules.OTHER_SLICE_NAME) == (count > 8)
+    assert sum(item.share_bp for item in result) == rules.FULL_BP
+
+
+@pytest.mark.parametrize(
+    ("amounts", "shares"),
+    [
+        ((1, 1, 1), [3334, 3333, 3333]),
+        ((1,) * 16, [625] * 16),
+        ((100_000, 1), [10_000, 0]),
+    ],
+)
+def test_pie_shares_add_up(amounts: tuple[int, ...], shares: list[int]) -> None:
+    boxes = [rules.BoxInfo(i, f"b{i}", "other", "gray") for i in range(len(amounts))]
+    _, result = rules.pie(boxes, dict(enumerate(amounts)))
+    assert [item.share_bp for item in result] == shares
 
 
 def test_empty_pie() -> None:

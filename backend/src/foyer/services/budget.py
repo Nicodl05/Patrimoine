@@ -195,21 +195,22 @@ def _line_view(
 
 
 def _pies(boxes: Sequence[BoxView], members: Sequence[int]) -> list[PieView]:
-    spending = [box for box in boxes if box.special_kind in rules.SPENDING_KINDS]
-    infos = [rules.BoxInfo(box.id, box.name, box.icon, box.color) for box in spending]
+    # Every box money leaves from, taxes and savings included.
+    outgoing = [box for box in boxes if box.special_kind != "income"]
+    infos = [rules.BoxInfo(box.id, box.name, box.icon, box.color) for box in outgoing]
     scopes: list[tuple[Literal["household", "common", "member"], int | None, dict[int, int]]] = [
-        ("household", None, {box.id: box.monthly_cents for box in spending}),
+        ("household", None, {box.id: box.monthly_cents for box in outgoing}),
         (
             "common",
             None,
             {
                 box.id: sum(line.monthly_cents for line in box.lines if line.owner_id is None)
-                for box in spending
+                for box in outgoing
             },
         ),
     ]
     for index, member in enumerate(members):
-        amounts = {box.id: box.member_totals[index].amount_cents for box in spending}
+        amounts = {box.id: box.member_totals[index].amount_cents for box in outgoing}
         scopes.append(("member", member, amounts))
     return [PieView(scope, member, *rules.pie(infos, amounts)) for scope, member, amounts in scopes]
 

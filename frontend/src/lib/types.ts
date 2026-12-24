@@ -64,7 +64,7 @@ export interface Totals {
 }
 
 export interface Slice {
-  box_id: number | null;
+  box_id: number;
   box_ids: number[];
   name: string;
   icon: string | null;

@@ -93,7 +93,7 @@ def test_box_member_totals(tab: Browser) -> None:
     add(tab, "Alimentation", 10_001, split_mode="income")
     add(tab, "Alimentation", 101)
     add(tab, "Alimentation", 30_000, frequency="quarterly", owner_id=SAM)
-    for index in range(9):  # enough boxes for the pie to group the small ones
+    for index in range(9):
         name = f"Petite {index}"
         assert tab.post("/api/boxes", {"name": name}).status_code == 201
         add(tab, name, 1)
@@ -108,6 +108,27 @@ def test_box_member_totals(tab: Browser) -> None:
     assert totals["Transport"] == [(ALEX, 0), (SAM, 0)]
     for item in data["boxes"]:
         assert sum(t["amount_cents"] for t in item["member_totals"]) == item["monthly_cents"]
+
+
+def test_pies_take_every_outgoing_box(tab: Browser) -> None:
+    add(tab, "Revenus", 500_000, owner_id=ALEX)
+    names = [f"Box {index}" for index in range(15)]
+    for index, name in enumerate(names):
+        assert tab.post("/api/boxes", {"name": name}).status_code == 201
+        add(tab, name, 1000 + index)
+    for name in ("Impôts", "Logement", "Épargne"):
+        add(tab, name, 50_000)
+    add(tab, "Transport", 0)
+    data = budget(tab)
+    outgoing = {*names, "Impôts", "Logement", "Épargne"}
+    total = sum(box(data, name)["monthly_cents"] for name in outgoing)
+    for pie in data["pies"][:2]:  # household, then common
+        assert {item["name"] for item in pie["slices"]} == outgoing
+        assert pie["total_cents"] == total
+    for pie in data["pies"]:
+        assert len(pie["slices"]) == len(outgoing)
+        assert sum(item["amount_cents"] for item in pie["slices"]) == pie["total_cents"]
+        assert sum(item["share_bp"] for item in pie["slices"]) == 10_000
 
 
 def test_patch_move_and_fixed_shares(tab: Browser) -> None:

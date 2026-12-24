@@ -155,10 +155,10 @@ Alertes, courtes et utiles : reste négatif, reste sous 5 % des revenus.
 
 **Graphiques en direct**
 
-- Camembert des dépenses, une part par box, total au centre. Choix : Foyer, Commun, ou chaque membre.
+- Camembert de l'argent qui sort (dépenses, impôts, épargne ; pas les revenus), une part par box non vide, total au centre. Choix : Foyer, Commun, ou chaque membre.
 - Les plus grosses lignes, en barres horizontales.
 - Cliquer sur une part met sa box en avant, et inversement.
-- Au-delà de 8 parts, les plus petites sont regroupées dans « Autres petites box ».
+- Aucun regroupement : chaque box garde sa part, et les pourcentages totalisent 100 %.
 
 **Barre toujours visible en bas** : revenus, dépenses, épargne et **Reste** de chacun et du foyer. Rouge si le reste est négatif, orange sous 5 % des revenus, vert sinon.
 

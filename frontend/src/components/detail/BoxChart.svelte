@@ -4,14 +4,13 @@
   import type { Box } from '../../lib/types';
   import Amount from '../Amount.svelte';
 
-  /** The largest lines of a box, largest first; the colour comes from the box class. */
+  /** The lines of a box, largest first; the colour comes from the box class. */
   let { box }: { box: Box } = $props();
 
   const lines = $derived(
     box.lines
       .filter((line) => line.monthly_cents > 0)
-      .sort((a, b) => b.monthly_cents - a.monthly_cents)
-      .slice(0, 5),
+      .sort((a, b) => b.monthly_cents - a.monthly_cents),
   );
   // Percentages of the track; the longest line fills it.
   const scale = $derived(

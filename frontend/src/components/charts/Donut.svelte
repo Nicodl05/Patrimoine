@@ -13,7 +13,7 @@
     onpick,
     mini = false,
     totalId = 'donut-total',
-    label: centre = fr.summary.spending,
+    label: centre = fr.charts.total,
     selected = view.highlighted,
     toneOf,
     emptyTitle = fr.charts.emptyTitle,
@@ -34,7 +34,7 @@
   } = $props();
 
   const layout = pie<Slice>()
-    .value((slice) => slice.amount_cents)
+    .value((slice) => Math.max(slice.amount_cents, data.total_cents / 50)) // geometry only: tiny slices stay hoverable
     .sort(null);
   const shape = arc<Sector<Slice>>().innerRadius(80).outerRadius(96);
   const litShape = arc<Sector<Slice>>().innerRadius(76).outerRadius(104);
@@ -45,10 +45,7 @@
   const isLit = (slice: Slice) => slice.box_ids.some((id) => selected.includes(id));
   const lit = $derived(slices.filter(isLit));
   const picked = $derived(lit.length && lit[0]?.box_ids ? lit[0] : null);
-  // The grouped small boxes have no box colour of their own.
-  const tone = (slice: Slice) =>
-    toneOf?.(slice) ?? (slice.box_id === null ? 'c-muted' : colorClass(slice.color));
-  const label = (slice: Slice) => (slice.box_id === null ? fr.charts.others : slice.name);
+  const tone = (slice: Slice) => toneOf?.(slice) ?? colorClass(slice.color);
 </script>
 
 {#snippet ring()}
@@ -56,7 +53,7 @@
     {#if slices.length === 0}
       <circle class="stroke-soft" r="88" fill="none" stroke-width="16" />
     {/if}
-    {#each sectors as sector (sector.data.box_id ?? 0)}
+    {#each sectors as sector (sector.data.box_id)}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <path
         d={(isLit(sector.data) ? litShape : shape)(sector)}
@@ -66,7 +63,7 @@
           onpick(sector.data.box_ids);
         }}
       >
-        <title>{label(sector.data)} : {formatPercent(sector.data.share_bp)}</title>
+        <title>{sector.data.name} : {formatPercent(sector.data.share_bp)}</title>
       </path>
     {/each}
   </svg>
@@ -91,7 +88,7 @@
           aria-live="polite"
         >
           <span class="line-clamp-2 text-sm break-words text-muted">
-            {picked ? label(picked) : centre}
+            {picked ? picked.name : centre}
           </span>
           <span class="figure text-2xl" data-testid={picked ? 'donut-picked' : totalId}>
             <Amount cents={picked ? picked.amount_cents : data.total_cents} />
@@ -99,7 +96,7 @@
         </p>
       </div>
       <ul class="w-full min-w-0 flex-1">
-        {#each slices as slice (slice.box_id ?? 0)}
+        {#each slices as slice (slice.box_id)}
           <li>
             <button
               type="button"
@@ -114,12 +111,16 @@
               }}
             >
               <span class="size-2.5 shrink-0 rounded-[3px] bg-(--c)"></span>
-              <span class="min-w-0 flex-1 break-words hyphens-auto">{label(slice)}</span>
-              <span class="w-10 shrink-0 text-right whitespace-nowrap text-muted lg:max-xl:sr-only">
-                {formatPercent(slice.share_bp)}
-              </span>
-              <span class="min-w-16 shrink-0 text-right whitespace-nowrap">
-                <Amount cents={slice.amount_cents} />
+              <span class="min-w-0 flex-1 break-words hyphens-auto">{slice.name}</span>
+              <span
+                class="flex shrink-0 gap-2 lg:max-xl:flex-col-reverse lg:max-xl:items-end lg:max-xl:gap-0"
+              >
+                <span class="w-10 text-right whitespace-nowrap text-muted">
+                  {formatPercent(slice.share_bp)}
+                </span>
+                <span class="min-w-16 text-right whitespace-nowrap">
+                  <Amount cents={slice.amount_cents} />
+                </span>
               </span>
             </button>
           </li>

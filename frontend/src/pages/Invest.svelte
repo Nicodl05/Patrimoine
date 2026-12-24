@@ -111,7 +111,7 @@
         share_bp: part.share,
       })),
     };
-    return { data, toneOf: (slice: Slice) => parts[slice.box_id ?? 0]?.tone ?? 'c-muted' };
+    return { data, toneOf: (slice: Slice) => parts[slice.box_id]?.tone ?? 'c-muted' };
   }
 
   function rings(all: Portfolio) {

@@ -124,7 +124,8 @@ def test_member_view_of_the_budget(tab: Browser) -> None:
         for found in data["boxes"]:
             assert found["monthly_cents"] == sum(x["monthly_cents"] for x in found["lines"])
             assert found["member_totals"][1 - index]["amount_cents"] == 0
-        assert data["pies"][0]["total_cents"] == mine["spending_cents"]
+        outgoing = ("taxes_cents", "spending_cents", "savings_cents")
+        assert data["pies"][0]["total_cents"] == sum(mine[key] for key in outgoing)
         # What was typed stays as it is, so that the line can still be edited.
         assert line(data, loan)["amount_cents"] == 100_001
         assert amounts(line(data, by_income)) == [6_001, 4_000]

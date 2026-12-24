@@ -20,8 +20,6 @@ FULL_BP = 10_000
 MONTHS: dict[Frequency, int] = {"monthly": 1, "quarterly": 3, "annual": 12}
 # Box kinds that count as spending; None is an ordinary box.
 SPENDING_KINDS: frozenset[BoxKind | None] = frozenset({None, "housing"})
-MAX_SLICES = 8
-OTHER_SLICE_NAME = "Autres petites box"
 # Orange under 1/20 (5 %) of the income.
 _LOW_REMAINDER_DIVISOR = 20
 
@@ -76,7 +74,7 @@ class BoxInfo:
 
 @dataclass(frozen=True)
 class Slice:
-    box_id: int | None  # None for the grouped slice
+    box_id: int
     box_ids: tuple[int, ...]
     name: str
     icon: str | None
@@ -226,17 +224,30 @@ def share_bp(part_cents: int, whole_cents: int) -> int:
     return (2 * part_cents * 10_000 + whole_cents) // (2 * whole_cents)
 
 
+def _shares_bp(amounts: Sequence[int]) -> list[int]:
+    """Shares in basis points that add up to exactly 10000 (largest remainder).
+
+    Equal remainders are served in the order given. `amounts` are all positive.
+    """
+    total = sum(amounts)
+    parts = [divmod(amount * FULL_BP, total) for amount in amounts]
+    shares = [quotient for quotient, _ in parts]
+    by_remainder = sorted(range(len(parts)), key=lambda index: -parts[index][1])
+    for index in by_remainder[: FULL_BP - sum(shares)]:
+        shares[index] += 1
+    return shares
+
+
 def pie(boxes: Sequence[BoxInfo], amounts: dict[int, int]) -> tuple[int, list[Slice]]:
-    """Total and slices, largest first; beyond MAX_SLICES the smallest are grouped.
+    """Total and one slice per box, largest first.
 
     `boxes` gives the order used between equal amounts. Empty boxes have no slice.
     """
-    total = sum(amounts.values())
     ranked = sorted(
         (box for box in boxes if amounts.get(box.id, 0) > 0),
         key=lambda box: -amounts[box.id],
     )
-    kept = ranked if len(ranked) <= MAX_SLICES else ranked[: MAX_SLICES - 1]
+    shares = _shares_bp([amounts[box.id] for box in ranked])
     slices = [
         Slice(
             box_id=box.id,
@@ -245,22 +256,8 @@ def pie(boxes: Sequence[BoxInfo], amounts: dict[int, int]) -> tuple[int, list[Sl
             icon=box.icon,
             color=box.color,
             amount_cents=amounts[box.id],
-            share_bp=share_bp(amounts[box.id], total),
+            share_bp=share,
         )
-        for box in kept
+        for box, share in zip(ranked, shares, strict=True)
     ]
-    rest = ranked[len(kept) :]
-    if rest:
-        amount = sum(amounts[box.id] for box in rest)
-        slices.append(
-            Slice(
-                box_id=None,
-                box_ids=tuple(box.id for box in rest),
-                name=OTHER_SLICE_NAME,
-                icon=None,
-                color=None,
-                amount_cents=amount,
-                share_bp=share_bp(amount, total),
-            )
-        )
-    return total, slices
+    return sum(item.amount_cents for item in slices), slices
