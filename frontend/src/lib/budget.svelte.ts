@@ -15,9 +15,12 @@ import {
 } from './simulation.svelte';
 import { session, signedOut } from './session.svelte';
 import type {
+  Box,
   Budget,
   Change,
+  Frequency,
   InvestmentPatch,
+  Line,
   LinePatch,
   Portfolio,
   PortfolioChange,
@@ -28,10 +31,12 @@ export interface Draft {
   lineId?: number;
   patch?: LinePatch;
   /** Line being created. */
-  newLine?: { box_id: number; name: string; amount_cents: number };
+  newLine?: { box_id: number; name: string; amount_cents: number; frequency: Frequency };
   /** Existing investment being changed. */
   investmentId?: number;
   investment?: InvestmentPatch;
+  /** New order of the lines of a box. */
+  order?: { boxId: number; lineIds: number[] };
 }
 
 export type Result = { ok: true; id: number | null } | { ok: false; message: string };
@@ -52,6 +57,8 @@ interface Store {
   status: 'idle' | 'saving' | 'saved' | 'failed';
   /** Message of the last write the server refused. */
   refused: string;
+  /** Lines per box for the whole household, known while one member is shown. */
+  lineCounts: Record<number, number>;
 }
 
 export const store = $state<Store>({
@@ -62,6 +69,7 @@ export const store = $state<Store>({
   status: 'idle',
   /** Message of the last write the server refused. */
   refused: '',
+  lineCounts: {},
 });
 
 let queue = $state.raw<Write[]>([]);
@@ -81,6 +89,29 @@ export function pendingPatch(lineId: number): LinePatch {
 
 export function pendingLines(boxId: number): NonNullable<Draft['newLine']>[] {
   return drafts().flatMap((draft) => (draft.newLine?.box_id === boxId ? [draft.newLine] : []));
+}
+
+/** The lines of a box, in the order still waiting for the server if there is one. */
+export function orderedLines(box: Box): Line[] {
+  const order = drafts().findLast((draft) => draft.order?.boxId === box.id)?.order?.lineIds;
+  if (!order) return box.lines;
+  return box.lines.toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+
+/** The server wants every line of the box: a member's view may hide some. */
+export function canReorder(box: Box): boolean {
+  if (box.lines.length < 2 || pendingLines(box.id).length) return false;
+  if (scope.member === null) return true;
+  return !simulation.active && store.lineCounts[box.id] === box.lines.length;
+}
+
+export function reorderLines(boxId: number, lineIds: number[]): void {
+  const path = `/api/budget/boxes/${boxId}/lines/reorder`;
+  void write('POST', path, { line_ids: lineIds }, { order: { boxId, lineIds } });
+}
+
+function countLines(household: Budget): void {
+  store.lineCounts = Object.fromEntries(household.boxes.map((box) => [box.id, box.lines.length]));
 }
 
 /** The payload for whoever is selected, or null when the choice changed meanwhile. */
@@ -107,6 +138,7 @@ export async function loadBudget(): Promise<void> {
     const budget = await fetchScoped<Budget>('/api/budget');
     // A write that finished meanwhile carries a newer snapshot.
     if (budget && queue.length === 0) store.budget = budget;
+    if (scope.member !== null) countLines(await request<Budget>('GET', '/api/budget'));
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) signedOut();
     else store.loadFailed = true;
@@ -137,6 +169,7 @@ export async function adopt(change: { budget: Budget } | { portfolio: Portfolio 
     else store.budget = change.budget;
     return;
   }
+  if ('budget' in change) countLines(change.budget);
   try {
     if ('portfolio' in change) {
       const portfolio = await fetchScoped<Portfolio>('/api/investments');

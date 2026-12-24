@@ -34,7 +34,7 @@ describe('write queue', () => {
       'POST',
       '/api/lines',
       {},
-      { newLine: { box_id: 2, name: 'Eau', amount_cents: 100 } },
+      { newLine: { box_id: 2, name: 'Eau', amount_cents: 100, frequency: 'monthly' } },
     );
     await vi.waitFor(() => {
       expect(store.status).toBe('failed');

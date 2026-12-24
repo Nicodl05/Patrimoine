@@ -18,7 +18,8 @@ export type Operation =
   | { op: 'box.reorder'; box_ids: number[] }
   | { op: 'line.create'; temp_id: number; data: Data }
   | { op: 'line.update'; id: number; data: LinePatch }
-  | { op: 'line.delete'; id: number };
+  | { op: 'line.delete'; id: number }
+  | { op: 'line.reorder'; box_id: number; line_ids: number[] };
 
 interface Entry {
   op: Operation;
@@ -95,6 +96,11 @@ export function simulate(
 ): Promise<Result> | undefined {
   const [pathname = '', query = ''] = path.split('?');
   const [, , kind, key, action] = pathname.split('/');
+  const reordered = /^\/api\/budget\/boxes\/(-?\d+)\/lines\/reorder$/.exec(pathname)?.[1];
+  if (reordered) {
+    const { line_ids } = body as { line_ids: number[] };
+    return enqueue({ op: 'line.reorder', box_id: Number(reordered), line_ids }, draft, null);
+  }
   if (kind !== 'boxes' && kind !== 'lines') return undefined;
   const id = Number(key);
   const data = body as Data;
@@ -106,7 +112,13 @@ export function simulate(
     const name = kind === 'boxes' ? 'box.delete' : 'line.delete';
     const index = entries.findLastIndex((item) => item.op.op === name && item.op.id === id);
     const found = entries[index];
-    if (found) removeEntry(found);
+    if (found) {
+      // A later order of that box ignores the line brought back: forget it too.
+      entries = entries.filter(
+        ({ op }, at) => at <= index || op.op !== 'line.reorder' || op.line_ids.includes(id),
+      );
+      removeEntry(found);
+    }
     return Promise.resolve({ ok: true, id });
   }
   if (action === 'duplicate') {
@@ -132,6 +144,10 @@ export function simulate(
     };
   }
 
+  return enqueue(op, draft, created);
+}
+
+function enqueue(op: Operation, draft: Draft, created: number | null): Promise<Result> {
   return new Promise((resolve) => {
     const done = (result: Result) => {
       resolve(result.ok ? { ok: true, id: created } : result);

@@ -18,6 +18,10 @@
     if (!entry) return '';
     const { op } = entry;
     if (op.op === 'box.reorder') return fr.sim.order;
+    if (op.op === 'line.reorder') {
+      const box = shownBudget()?.boxes.find((item) => item.id === op.box_id);
+      return fr.sim.lineOrder(box?.name ?? '');
+    }
     const boxes = [...(shownBudget()?.boxes ?? []), ...(store.budget?.boxes ?? [])];
     const typed = 'data' in op ? (op.data as { name?: string }).name : undefined;
     const id = 'id' in op ? op.id : op.temp_id;

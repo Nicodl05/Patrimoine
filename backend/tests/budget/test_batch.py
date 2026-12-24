@@ -131,6 +131,9 @@ def test_deleted_target_applies_nothing(world: World, tab: Browser, call: Any) -
         ({"op": "box.create", "temp_id": 3, "data": {"name": "A"}}, 422),
         ({"op": "line.create", "temp_id": -9, "data": {"box_id": 1}}, 422),
         ({"op": "box.reorder", "box_ids": [1]}, 422),
+        ({"op": "line.reorder", "box_id": 1, "line_ids": [99]}, 422),
+        ({"op": "line.reorder", "box_id": 999, "line_ids": []}, 409),
+        ({"op": "line.reorder", "box_id": 1, "line_ids": [-5]}, 409),
         ({"op": "nope"}, 422),
     ],
 )
@@ -158,3 +161,20 @@ def test_limits_and_csrf(tab: Browser) -> None:
     for path in ("/api/budget/simulate", "/api/budget/apply"):
         response = tab.post(path, {"operations": []}, headers={"X-CSRF-Token": "wrong"})
         assert response.status_code == 403
+
+
+@pytest.mark.parametrize("call", [simulate, apply])
+def test_reorder_lines_with_temporary_ids(world: World, tab: Browser, call: Any) -> None:
+    old = add(tab, "Alimentation", 100)
+    food = box(budget(tab), "Alimentation")["id"]
+    before = dump(world)
+    operations = [
+        line(-1, food, 200),
+        {"op": "line.reorder", "box_id": food, "line_ids": [-1, old]},
+        line(-2, food, 300),
+    ]
+    response = call(tab, operations)
+    assert response.status_code == 200, response.text
+    lines = box(response.json(), "Alimentation")["lines"]
+    assert [item["amount_cents"] for item in lines] == [200, 100, 300]
+    assert (dump(world) == before) is (call is simulate)

@@ -108,6 +108,10 @@ export const fr = {
     details: (name: string) => `Détails de ${name}`,
     lineName: 'Nom',
     amount: 'Montant',
+    reorder: (name: string) => `Déplacer ${name} (flèches haut et bas)`,
+    reorderOff: 'Pour réordonner cette box, affichez le foyer.',
+    moved: (name: string, position: number, total: number) =>
+      `${name} : position ${position} sur ${total}`,
     add: 'Ajouter',
     cancel: 'Annuler',
     invalidAmount: 'Montant illisible. Exemple : 1 234,56',
@@ -116,6 +120,8 @@ export const fr = {
     pending: 'En attente',
     provision: 'Provision',
     per: { monthly: '/mois', quarterly: '/trimestre', annual: '/an' },
+    thatIs: 'soit',
+    frequencyOf: (name: string) => `Fréquence de ${name}`,
   },
   sim: {
     toggle: 'Simuler',
@@ -131,6 +137,7 @@ export const fr = {
     line: (name: string) => `Ligne « ${name} »`,
     box: (name: string) => `Box « ${name} »`,
     order: 'Ordre des box',
+    lineOrder: (name: string) => `Ordre des lignes de « ${name} »`,
     drop: 'Retirer ce changement',
     noImport: 'Import désactivé pendant une simulation.',
   },

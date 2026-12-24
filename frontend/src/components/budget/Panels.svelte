@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { store } from '../../lib/budget.svelte';
   import { fr } from '../../lib/i18n/fr';
+  import { sorting } from '../../lib/sort.svelte';
   import type { Budget } from '../../lib/types';
   import { closeEdits, view, type BoxPanel } from '../../lib/ui.svelte';
   import BottomSheet from '../BottomSheet.svelte';
@@ -28,6 +29,8 @@
 />
 
 <UndoToast />
+
+<p class="sr-only" aria-live="polite" data-testid="sort-announcement">{sorting.announcement}</p>
 
 <BottomSheet
   bind:open={() => panelOpen, (open) => !open && (boxPanel = null)}

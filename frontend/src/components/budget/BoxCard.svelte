@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pendingLines, write } from '../../lib/budget.svelte';
+  import { canReorder, orderedLines, pendingLines, write } from '../../lib/budget.svelte';
   import { colorClass, iconOf, moveBox, natureOf } from '../../lib/boxes';
   import { formatPercent } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
@@ -15,6 +15,9 @@
 
   const lit = $derived(view.highlighted.includes(box.id));
   const pending = $derived(pendingLines(box.id));
+  const lines = $derived(orderedLines(box));
+  const ids = $derived(lines.map((line) => line.id));
+  const enabled = $derived(canReorder(box));
   let over = $state(false);
   let dragged = $state(false);
   const nature = $derived(natureOf(box.special_kind));
@@ -131,15 +134,23 @@
 
   {#if box.lines.length || pending.length}
     <ul>
-      {#each box.lines as line, index (line.id)}
-        <LineRow {line} {nature} nextId={box.lines[index + 1]?.id} members={budget.members} />
+      {#each lines as line, index (line.id)}
+        <LineRow
+          {line}
+          {nature}
+          nextId={ids[index + 1]}
+          members={budget.members}
+          order={{ index, ids, enabled }}
+        />
       {/each}
       {#each pending as line, index (index)}
         <li class="flex min-h-11 items-center justify-between gap-2 text-muted">
           <span class="min-w-0 break-words">
             {line.name} <span class="text-xs">({fr.budget.pending})</span>
           </span>
-          <Amount cents={line.amount_cents} />
+          <span class="whitespace-nowrap">
+            <Amount cents={line.amount_cents} />{fr.budget.per[line.frequency]}
+          </span>
         </li>
       {/each}
     </ul>

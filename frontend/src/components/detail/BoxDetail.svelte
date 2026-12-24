@@ -1,6 +1,6 @@
 <script lang="ts">
   import { inScope } from '../../lib/scope.svelte';
-  import { pendingLines } from '../../lib/budget.svelte';
+  import { canReorder, orderedLines, pendingLines } from '../../lib/budget.svelte';
   import { colorClass, iconOf, natureOf } from '../../lib/boxes';
   import { formatPercent, formatShare } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
@@ -15,6 +15,9 @@
   let { box, budget, onmenu }: { box: Box; budget: Budget; onmenu: () => void } = $props();
 
   const pending = $derived(pendingLines(box.id));
+  const lines = $derived(orderedLines(box));
+  const ids = $derived(lines.map((line) => line.id));
+  const enabled = $derived(canReorder(box));
   const nature = $derived(natureOf(box.special_kind));
   const nameOf = (id: number) => budget.members.find((member) => member.id === id)?.name ?? '';
 </script>
@@ -63,8 +66,14 @@
     <div class="min-w-0">
       {#if box.lines.length || pending.length}
         <ul class="divide-y divide-line">
-          {#each box.lines as line, index (line.id)}
-            <LineRow {line} {nature} nextId={box.lines[index + 1]?.id} members={budget.members}>
+          {#each lines as line, index (line.id)}
+            <LineRow
+              {line}
+              {nature}
+              nextId={ids[index + 1]}
+              members={budget.members}
+              order={{ index, ids, enabled }}
+            >
               {#snippet extra()}{@render detail(line)}{/snippet}
             </LineRow>
           {/each}
@@ -73,7 +82,9 @@
               <span class="min-w-0 break-words">
                 {line.name} <span class="text-xs">({fr.budget.pending})</span>
               </span>
-              <Amount cents={line.amount_cents} />
+              <span class="whitespace-nowrap">
+                <Amount cents={line.amount_cents} />{fr.budget.per[line.frequency]}
+              </span>
             </li>
           {/each}
         </ul>
@@ -89,17 +100,6 @@
 {#snippet detail(line: Line)}
   <div class="pb-3 text-[0.8125rem] text-muted" data-testid="line-detail">
     <dl class="flex flex-wrap gap-x-4 gap-y-1">
-      {#if line.frequency !== 'monthly'}
-        <div class="flex gap-1">
-          <dt class="sr-only">{fr.line.frequency}</dt>
-          <dd>
-            {fr.line.frequencies[line.frequency]} :
-            <span class="whitespace-nowrap text-text">
-              <Amount cents={line.amount_cents} />{fr.budget.per[line.frequency]}
-            </span>
-          </dd>
-        </div>
-      {/if}
       <div class="flex gap-1">
         <dt>{fr.detail.monthly}</dt>
         <dd class="whitespace-nowrap text-text"><Amount cents={line.monthly_cents} /></dd>

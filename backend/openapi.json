@@ -48,6 +48,7 @@
                   "box.update": "#/components/schemas/BoxUpdateOp",
                   "line.create": "#/components/schemas/LineCreateOp",
                   "line.delete": "#/components/schemas/LineDeleteOp",
+                  "line.reorder": "#/components/schemas/LineReorderOp",
                   "line.update": "#/components/schemas/LineUpdateOp"
                 },
                 "propertyName": "op"
@@ -67,6 +68,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/BoxReorderOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineReorderOp"
                 },
                 {
                   "$ref": "#/components/schemas/LineCreateOp"
@@ -2054,6 +2058,59 @@
         "title": "LineDeleteOp",
         "type": "object"
       },
+      "LineOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "line_ids": {
+            "items": {
+              "maximum": 9007199254740992.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Line Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "line_ids"
+        ],
+        "title": "LineOrder",
+        "type": "object"
+      },
+      "LineReorderOp": {
+        "additionalProperties": false,
+        "properties": {
+          "box_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": -9007199254740992.0,
+            "title": "Box Id",
+            "type": "integer"
+          },
+          "line_ids": {
+            "items": {
+              "maximum": 9007199254740992.0,
+              "minimum": -9007199254740992.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Line Ids",
+            "type": "array"
+          },
+          "op": {
+            "const": "line.reorder",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "box_id",
+          "line_ids"
+        ],
+        "title": "LineReorderOp",
+        "type": "object"
+      },
       "LineUpdateOp": {
         "additionalProperties": false,
         "properties": {
@@ -2957,6 +3014,7 @@
                   "box.update": "#/components/schemas/BoxUpdateOp",
                   "line.create": "#/components/schemas/LineCreateOp",
                   "line.delete": "#/components/schemas/LineDeleteOp",
+                  "line.reorder": "#/components/schemas/LineReorderOp",
                   "line.update": "#/components/schemas/LineUpdateOp"
                 },
                 "propertyName": "op"
@@ -2976,6 +3034,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/BoxReorderOp"
+                },
+                {
+                  "$ref": "#/components/schemas/LineReorderOp"
                 },
                 {
                   "$ref": "#/components/schemas/LineCreateOp"
@@ -4845,6 +4906,58 @@
           }
         },
         "summary": "Apply",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/api/budget/boxes/{box_id}/lines/reorder": {
+      "post": {
+        "operationId": "reorder_lines_api_budget_boxes__box_id__lines_reorder_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "box_id",
+            "required": true,
+            "schema": {
+              "title": "Box Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Lines",
         "tags": [
           "budget"
         ]

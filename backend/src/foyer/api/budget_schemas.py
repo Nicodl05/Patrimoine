@@ -51,6 +51,10 @@ class BoxOrder(_Request):
     box_ids: list[Id] = Field(max_length=500)
 
 
+class LineOrder(_Request):
+    line_ids: list[Id] = Field(max_length=500)
+
+
 class FixedShare(_Request):
     member_id: Id
     amount_cents: Cents
@@ -141,6 +145,12 @@ class BoxReorderOp(_Request):
     box_ids: list[Ref] = Field(max_length=500)
 
 
+class LineReorderOp(_Request):
+    op: Literal["line.reorder"]
+    box_id: Ref
+    line_ids: list[Ref] = Field(max_length=500)
+
+
 class LineCreateOp(_Request):
     op: Literal["line.create"]
     temp_id: TempId
@@ -164,6 +174,7 @@ Operation = Annotated[
     | BoxDeleteOp
     | BoxDuplicateOp
     | BoxReorderOp
+    | LineReorderOp
     | LineCreateOp
     | LineUpdateOp
     | LineDeleteOp,

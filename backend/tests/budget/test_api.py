@@ -305,3 +305,43 @@ def test_purge_after_a_move_keeps_the_moved_lines(world: World) -> None:
         assert tab.post(f"/api/boxes/{source}/restore").status_code == 404
     with world.maker() as maker, maker() as db:
         assert db.scalars(select(BudgetLine.undo_box_id)).all() == [None]
+
+
+def reorder(tab: Browser, box_id: int, line_ids: list[int], **extra: Any) -> Any:
+    path = f"/api/budget/boxes/{box_id}/lines/reorder"
+    return tab.post(path, {"line_ids": line_ids}, **extra)
+
+
+def line_ids(data: dict[str, Any], name: str) -> list[int]:
+    return [item["id"] for item in box(data, name)["lines"]]
+
+
+def test_line_reorder(tab: Browser) -> None:
+    first = add(tab, "Alimentation", 100)
+    mine = add(tab, "Alimentation", 200, owner_id=ALEX)
+    last = add(tab, "Alimentation", 300)
+    food = box(budget(tab), "Alimentation")["id"]
+    response = reorder(tab, food, [last, mine, first])
+    assert response.status_code == 200, response.text
+    assert line_ids(response.json()["budget"], "Alimentation") == [last, mine, first]
+    member = tab.get(f"/api/budget?member={ALEX}").json()
+    assert line_ids(member, "Alimentation") == [last, mine, first]
+    added = add(tab, "Alimentation", 400)
+    assert line_ids(budget(tab), "Alimentation") == [last, mine, first, added]
+    moved = add(tab, "Santé", 500)
+    assert tab.patch(f"/api/lines/{moved}", {"box_id": food}).status_code == 200
+    assert line_ids(budget(tab), "Alimentation") == [last, mine, first, added, moved]
+
+
+def test_rejected_line_reorder(tab: Browser) -> None:
+    first, second = add(tab, "Alimentation", 100), add(tab, "Alimentation", 200)
+    other = add(tab, "Santé", 300)
+    food = box(budget(tab), "Alimentation")["id"]
+    for wrong in ([first], [first, first], [first, second, other], [first, other]):
+        response = reorder(tab, food, wrong)
+        assert response.status_code == 422, wrong
+        assert "chaque ligne de la box" in response.json()["title"]
+    assert reorder(tab, 999, []).status_code == 404
+    headers = {"X-CSRF-Token": "wrong"}
+    assert reorder(tab, food, [second, first], headers=headers).status_code == 403
+    assert line_ids(budget(tab), "Alimentation") == [first, second]

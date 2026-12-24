@@ -57,6 +57,12 @@ class ReorderBoxes:
 
 
 @dataclass(frozen=True)
+class ReorderLines:
+    box_id: int
+    line_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class CreateLine:
     temp_id: int
     data: budget.LineData
@@ -79,6 +85,7 @@ Operation = (
     | DeleteBox
     | DuplicateBox
     | ReorderBoxes
+    | ReorderLines
     | CreateLine
     | UpdateLine
     | DeleteLine
@@ -136,6 +143,10 @@ class _Batch:
                 self._duplicate(_resolve(boxes, box_id), temp_id)
             case ReorderBoxes(box_ids):
                 budget.order_boxes(db, [_resolve(boxes, box_id) for box_id in box_ids])
+            case ReorderLines(box_id, line_ids):
+                budget.order_lines(
+                    db, _resolve(boxes, box_id), [_resolve(lines, ref) for ref in line_ids]
+                )
             case CreateLine(temp_id, data):
                 new_id = self._new_id(lines, temp_id)
                 data = replace(data, box_id=_resolve(boxes, data.box_id))
@@ -179,7 +190,11 @@ def _run(batch: _Batch, operations: Sequence[Operation]) -> None:
         except ConflictError as exc:
             raise OperationError(index, 409, str(exc)) from None
         except InvalidInputError as exc:
-            field = exc.field if exc.field in ("temp_id", "box_ids", "target_box_id") else None
+            field = (
+                exc.field
+                if exc.field in ("temp_id", "box_ids", "line_ids", "target_box_id")
+                else None
+            )
             raise OperationError(index, 422, str(exc), field or f"data.{exc.field}") from None
 
 

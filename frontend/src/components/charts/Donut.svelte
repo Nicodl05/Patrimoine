@@ -80,48 +80,51 @@
     <p class="mt-1 text-sm text-muted">{emptyBody}</p>
   </div>
 {:else}
-  <div class="flex flex-col items-center gap-5 sm:flex-row lg:flex-col">
-    <div class="relative w-52 shrink-0">
-      <!-- The legend gives the same actions to keyboard and screen readers. -->
-      {@render ring()}
-      <p
-        class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center"
-        aria-live="polite"
-      >
-        <span class="line-clamp-2 text-sm break-words text-muted">
-          {picked ? label(picked) : centre}
-        </span>
-        <span class="figure text-2xl" data-testid={picked ? 'donut-picked' : totalId}>
-          <Amount cents={picked ? picked.amount_cents : data.total_cents} />
-        </span>
-      </p>
+  <!-- Ring and legend share a row only where the legend keeps room for its words. -->
+  <div class="@container">
+    <div class="flex flex-col items-center gap-5 @[31rem]:flex-row lg:flex-col">
+      <div class="relative w-52 shrink-0">
+        <!-- The legend gives the same actions to keyboard and screen readers. -->
+        {@render ring()}
+        <p
+          class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center"
+          aria-live="polite"
+        >
+          <span class="line-clamp-2 text-sm break-words text-muted">
+            {picked ? label(picked) : centre}
+          </span>
+          <span class="figure text-2xl" data-testid={picked ? 'donut-picked' : totalId}>
+            <Amount cents={picked ? picked.amount_cents : data.total_cents} />
+          </span>
+        </p>
+      </div>
+      <ul class="w-full min-w-0 flex-1">
+        {#each slices as slice (slice.box_id ?? 0)}
+          <li>
+            <button
+              type="button"
+              class={[
+                tone(slice),
+                'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] px-1 text-left text-sm hover:bg-soft sm:pointer-fine:min-h-[30px]',
+                isLit(slice) && 'bg-soft font-semibold',
+              ]}
+              aria-pressed={isLit(slice)}
+              onclick={() => {
+                onpick(slice.box_ids);
+              }}
+            >
+              <span class="size-2.5 shrink-0 rounded-[3px] bg-(--c)"></span>
+              <span class="min-w-0 flex-1 break-words hyphens-auto">{label(slice)}</span>
+              <span class="w-10 shrink-0 text-right whitespace-nowrap text-muted lg:max-xl:sr-only">
+                {formatPercent(slice.share_bp)}
+              </span>
+              <span class="min-w-16 shrink-0 text-right whitespace-nowrap">
+                <Amount cents={slice.amount_cents} />
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
     </div>
-    <ul class="w-full min-w-0 flex-1">
-      {#each slices as slice (slice.box_id ?? 0)}
-        <li>
-          <button
-            type="button"
-            class={[
-              tone(slice),
-              'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] px-1 text-left text-sm hover:bg-soft sm:pointer-fine:min-h-[30px]',
-              isLit(slice) && 'bg-soft font-semibold',
-            ]}
-            aria-pressed={isLit(slice)}
-            onclick={() => {
-              onpick(slice.box_ids);
-            }}
-          >
-            <span class="size-2.5 shrink-0 rounded-[3px] bg-(--c)"></span>
-            <span class="min-w-0 flex-1 break-words hyphens-auto">{label(slice)}</span>
-            <span class="w-10 shrink-0 text-right whitespace-nowrap text-muted lg:max-xl:sr-only">
-              {formatPercent(slice.share_bp)}
-            </span>
-            <span class="min-w-16 shrink-0 text-right whitespace-nowrap">
-              <Amount cents={slice.amount_cents} />
-            </span>
-          </button>
-        </li>
-      {/each}
-    </ul>
   </div>
 {/if}

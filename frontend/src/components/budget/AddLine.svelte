@@ -1,10 +1,12 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { parseAmount } from '../../lib/amount';
+  import { natureOf } from '../../lib/boxes';
   import { write } from '../../lib/budget.svelte';
   import { fr } from '../../lib/i18n/fr';
-  import type { Box } from '../../lib/types';
+  import type { Box, Frequency } from '../../lib/types';
   import { view } from '../../lib/ui.svelte';
+  import FrequencySelect from './FrequencySelect.svelte';
 
   let { box }: { box: Box } = $props();
 
@@ -20,6 +22,8 @@
 
   let name = $state('');
   let amount = $state('');
+  let frequency = $state<Frequency>('monthly');
+  const periodic = $derived(['spending', 'saving'].includes(natureOf(box.special_kind)));
   let error = $state('');
   let nameInput = $state<HTMLInputElement>();
   let amountField = $state<HTMLInputElement>();
@@ -32,6 +36,7 @@
   async function close() {
     view.addingIn = null;
     name = amount = error = '';
+    frequency = 'monthly';
     await tick();
     trigger?.focus();
   }
@@ -55,17 +60,19 @@
       return;
     }
     const typed = amount;
-    const line = { box_id: box.id, name: label, amount_cents: cents };
+    const line = { box_id: box.id, name: label, amount_cents: cents, frequency };
     void write('POST', '/api/lines', line, { newLine: line }).then((result) => {
       if (result.ok || !result.message) return;
       // Refused: give the input back.
       view.addingIn = line.box_id;
       name = label;
       amount = typed;
+      frequency = line.frequency;
       error = result.message;
     });
     // Ready for the next line at once.
     name = amount = error = '';
+    frequency = 'monthly';
     nameInput?.focus();
   }
 
@@ -78,9 +85,9 @@
 
 {#if open}
   <form class="mt-2 grid gap-2 border-t border-line pt-3" onsubmit={submit} novalidate>
-    <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+    <div class="flex flex-wrap gap-2">
       <input
-        class="field"
+        class="field !w-auto flex-1 basis-32"
         bind:this={nameInput}
         bind:value={name}
         aria-label={fr.budget.lineName}
@@ -90,18 +97,28 @@
         enterkeyhint="next"
         {onkeydown}
       />
-      <input
-        class="field text-right"
-        bind:this={amountField}
-        bind:value={amount}
-        aria-label={fr.budget.amount}
-        placeholder={fr.budget.amount}
-        inputmode="decimal"
-        maxlength="20"
-        autocomplete="off"
-        enterkeyhint="done"
-        {onkeydown}
-      />
+      <div class="ml-auto flex gap-1">
+        <input
+          class="field !w-26 text-right"
+          bind:this={amountField}
+          bind:value={amount}
+          aria-label={fr.budget.amount}
+          placeholder={fr.budget.amount}
+          inputmode="decimal"
+          maxlength="20"
+          autocomplete="off"
+          enterkeyhint="done"
+          {onkeydown}
+        />
+        {#if periodic}
+          <FrequencySelect
+            value={frequency}
+            label={fr.line.frequency}
+            onchange={(value: Frequency) => (frequency = value)}
+            {onkeydown}
+          />
+        {/if}
+      </div>
     </div>
     {#if error}<p class="text-sm text-bad" role="alert">{error}</p>{/if}
     <div class="flex justify-end gap-2">

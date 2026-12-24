@@ -65,6 +65,8 @@ def _operation(item: schemas.Operation) -> budget_batch.Operation:  # noqa: PLR0
             return budget_batch.DuplicateBox(item.id, item.temp_id)
         case schemas.BoxReorderOp():
             return budget_batch.ReorderBoxes(tuple(item.box_ids))
+        case schemas.LineReorderOp():
+            return budget_batch.ReorderLines(item.box_id, tuple(item.line_ids))
         case schemas.LineCreateOp():
             return budget_batch.CreateLine(item.temp_id, _line_data(item.data))
         case schemas.LineUpdateOp():
@@ -93,6 +95,11 @@ def create_box(body: schemas.BoxCreate, ctx: Context) -> schemas.BudgetChange:
 @router.put("/boxes/order")
 def reorder_boxes(body: schemas.BoxOrder, ctx: Context) -> schemas.BudgetChange:
     return _change(budget.reorder_boxes(ctx, body.box_ids))
+
+
+@router.post("/budget/boxes/{box_id}/lines/reorder")
+def reorder_lines(box_id: int, body: schemas.LineOrder, ctx: Context) -> schemas.BudgetChange:
+    return _change(budget.reorder_lines(ctx, box_id, body.line_ids))
 
 
 @router.patch("/boxes/{box_id}")

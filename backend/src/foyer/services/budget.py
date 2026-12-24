@@ -431,6 +431,19 @@ def order_boxes(db: Session, box_ids: Sequence[int]) -> None:
     db.flush()
 
 
+def order_lines(db: Session, box_id: int, line_ids: Sequence[int]) -> None:
+    """Put the lines of a box in the given order; all of them must be listed."""
+    _box(db, box_id)
+    rows = {row.id: row for row in _live_lines(db, box_id)}
+    if sorted(line_ids) != sorted(rows):
+        raise InvalidInputError(
+            "L'ordre doit contenir chaque ligne de la box une seule fois", "line_ids"
+        )
+    for position, line_id in enumerate(line_ids):
+        rows[line_id].position = position
+    db.flush()
+
+
 def remove_box(
     db: Session,
     now: datetime,
@@ -487,6 +500,14 @@ def duplicate_box(ctx: AppContext, box_id: int) -> tuple[int, Snapshot]:
 def reorder_boxes(ctx: AppContext, box_ids: Sequence[int]) -> tuple[int | None, Snapshot]:
     with ctx.db.begin() as db:
         order_boxes(db, box_ids)
+        return None, read_snapshot(db)
+
+
+def reorder_lines(
+    ctx: AppContext, box_id: int, line_ids: Sequence[int]
+) -> tuple[int | None, Snapshot]:
+    with ctx.db.begin() as db:
+        order_lines(db, box_id, line_ids)
         return None, read_snapshot(db)
 
 
