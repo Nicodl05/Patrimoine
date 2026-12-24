@@ -164,7 +164,7 @@ def test_demo_has_history(world: World) -> None:
             member = demo.DEMO_MEMBERS[0]
             assert tab.login(member.name, member.password).status_code == 200
             data = read(tab)
-    assert len(data["investments"]) == 7
+    assert len(data["investments"]) == 6
     assert len(data["evolution"]) == 6
     assert data["evolution"][-1]["total_cents"] == data["total_value_cents"]
 

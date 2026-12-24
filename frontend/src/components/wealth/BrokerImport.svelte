@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ApiError, request } from '../../lib/api';
-  import { store, write } from '../../lib/budget.svelte';
+  import { adopt, write } from '../../lib/budget.svelte';
   import { formatDecimal } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
   import { today } from '../../lib/invest';
@@ -100,7 +100,7 @@
       );
       clear();
       result = done;
-      store.portfolio = done.portfolio;
+      await adopt({ portfolio: done.portfolio });
     });
 
   async function undo(ids: number[]) {

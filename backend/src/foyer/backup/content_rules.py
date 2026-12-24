@@ -24,6 +24,7 @@ _CENTS = {
     ("budget_lines", "amount_cents"): MAX_CENTS,
     ("budget_lines", "fixed_first_cents"): MAX_CENTS,
     ("budget_lines", "fixed_second_cents"): MAX_CENTS,
+    ("budget_lines", "percent_first_bp"): budget.FULL_BP,
     ("investments", "value_cents"): _MAX_TOTAL_CENTS,
     ("investments", "monthly_contribution_cents"): MAX_CENTS,
     ("investments", "purchase_price_cents"): MAX_CENTS,
@@ -114,3 +115,8 @@ def check(connection: sqlite3.Connection) -> None:
                 if not valid:
                     # Names only: values are user data.
                     raise BackupError(f"unacceptable value in {table.name}.{column.name}")
+    missing = connection.execute(
+        "SELECT 1 FROM budget_lines WHERE split_mode = 'percent' AND percent_first_bp IS NULL"
+    ).fetchone()
+    if missing:
+        raise BackupError("unacceptable value in budget_lines.percent_first_bp")

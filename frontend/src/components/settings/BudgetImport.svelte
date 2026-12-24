@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ApiError, request } from '../../lib/api';
-  import { store } from '../../lib/budget.svelte';
+  import { adopt, store } from '../../lib/budget.svelte';
   import { fr } from '../../lib/i18n/fr';
   import { followLink, PATHS } from '../../lib/router.svelte';
   import { session, signedOut } from '../../lib/session.svelte';
@@ -88,7 +88,7 @@
       );
       clear();
       result = done;
-      store.budget = done.budget;
+      await adopt({ budget: done.budget });
     });
 </script>
 

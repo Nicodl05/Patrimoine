@@ -7,6 +7,7 @@
   import SaveStatus from '../components/budget/SaveStatus.svelte';
   import Charts from '../components/charts/Charts.svelte';
   import PageHeader from '../components/PageHeader.svelte';
+  import ScopeSelector from '../components/ScopeSelector.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { isBlank } from '../lib/boxes';
   import { loadBudget, retry, store } from '../lib/budget.svelte';
@@ -27,6 +28,8 @@
 <PageHeader title={fr.nav.budget} intro={fr.budget.intro}>
   {#snippet status()}<SaveStatus />{/snippet}
 </PageHeader>
+
+<ScopeSelector onchange={() => void loadBudget()} />
 
 {#if !budget}
   {#if store.loadFailed}

@@ -9,11 +9,13 @@ from dataclasses import dataclass
 from typing import Literal
 
 Frequency = Literal["monthly", "quarterly", "annual"]
-SplitMode = Literal["equal", "income", "fixed"]
+SplitMode = Literal["equal", "income", "fixed", "percent"]
 BoxKind = Literal["income", "tax", "housing", "saving"]
 Status = Literal["green", "orange", "red"]
 
 Pair = tuple[int, int]
+
+FULL_BP = 10_000
 
 MONTHS: dict[Frequency, int] = {"monthly": 1, "quarterly": 3, "annual": 12}
 # Box kinds that count as spending; None is an ordinary box.
@@ -30,7 +32,7 @@ def nature(kind: BoxKind | None) -> str:
 
 
 class SplitError(ValueError):
-    """Fixed shares do not add up to the monthly amount. The message is shown in French."""
+    """Shares do not add up to the line. The message is shown in French."""
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,7 @@ class Line:
     split_mode: SplitMode = "equal"
     fixed: Pair | None = None
     counts_in_split: bool = True
+    percent: Pair | None = None  # basis points
 
 
 @dataclass(frozen=True)
@@ -96,12 +99,17 @@ def format_euros(cents: int) -> str:
 
 
 def split(
-    total_cents: int, mode: SplitMode, incomes: Pair = (0, 0), fixed: Pair | None = None
+    total_cents: int,
+    mode: SplitMode,
+    incomes: Pair = (0, 0),
+    fixed: Pair | None = None,
+    percent: Pair | None = None,
 ) -> Pair:
     """Share a monthly amount; the two shares always sum to the total.
 
     Raises:
-        SplitError: fixed shares missing, negative or not adding up to the total.
+        SplitError: fixed or percent shares missing, negative or not adding up to the
+            total (10000 basis points for percentages).
     """
     if mode == "fixed":
         if fixed is None:
@@ -114,7 +122,14 @@ def split(
                 f"au montant mensuel ({format_euros(total_cents)})"
             )
         return fixed
-    weights = incomes if mode == "income" and sum(incomes) > 0 else (1, 1)
+    if mode == "percent":
+        if percent is None:
+            raise SplitError("Indiquez le pourcentage de chaque membre")
+        if min(percent) < 0 or sum(percent) != FULL_BP:
+            raise SplitError("La somme des pourcentages doit être égale à 100 %")
+        weights = percent
+    else:
+        weights = incomes if mode == "income" and sum(incomes) > 0 else (1, 1)
     # Flooring the second share gives the remaining cent to the first member.
     second = total_cents * weights[1] // sum(weights)
     return total_cents - second, second
@@ -134,7 +149,7 @@ def line_shares(line: Line, incomes: Pair) -> Pair:
     total = monthly_cents(line.amount_cents, line.frequency)
     if line.owner is not None:
         return (total, 0) if line.owner == 0 else (0, total)
-    return split(total, line.split_mode, incomes, line.fixed)
+    return split(total, line.split_mode, incomes, line.fixed, line.percent)
 
 
 def sum_shares(lines: Iterable[Line], incomes: Pair) -> Pair:
@@ -171,9 +186,7 @@ def _totals(income: int, taxes: int, personal: int, common: int, savings: int) -
     )
 
 
-def totals(lines: Sequence[Line]) -> tuple[tuple[Totals, Totals], Totals]:
-    """Per member and household figures; the household is the sum of both members."""
-    incomes = split_basis(lines)
+def _sums(lines: Sequence[Line], incomes: Pair) -> list[dict[str, int]]:
     keys = ("income", "tax", "personal", "common", "saving")
     sums = [dict.fromkeys(keys, 0), dict.fromkeys(keys, 0)]
     for line in lines:
@@ -183,9 +196,19 @@ def totals(lines: Sequence[Line]) -> tuple[tuple[Totals, Totals], Totals]:
             key = str(line.kind)
         for member, share in enumerate(line_shares(line, incomes)):
             sums[member][key] += share
-    first, second = (
-        _totals(s["income"], s["tax"], s["personal"], s["common"], s["saving"]) for s in sums
-    )
+    return sums
+
+
+def member_totals(lines: Sequence[Line], incomes: Pair, member: int) -> Totals:
+    """Figures of one member; `incomes` is the household split basis."""
+    s = _sums(lines, incomes)[member]
+    return _totals(s["income"], s["tax"], s["personal"], s["common"], s["saving"])
+
+
+def totals(lines: Sequence[Line]) -> tuple[tuple[Totals, Totals], Totals]:
+    """Per member and household figures; the household is the sum of both members."""
+    incomes = split_basis(lines)
+    first, second = (member_totals(lines, incomes, member) for member in (0, 1))
     household = _totals(
         first.income_cents + second.income_cents,
         first.taxes_cents + second.taxes_cents,

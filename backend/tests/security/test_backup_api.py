@@ -172,7 +172,7 @@ def test_demo_mode_is_refused(tmp_path: Path) -> None:
     world = build_world(tmp_path, household=False)
     world.settings = replace(world.settings, demo=True)
     with world.browser() as tab:
-        assert tab.login("Alex", "demo-foyer-lapin-bleu").status_code == 200
+        assert tab.login("Nico", "demo-foyer-lapin-bleu").status_code == 200
         assert export(tab).status_code == 403
         assert restore(tab, b"x").status_code == 403
 

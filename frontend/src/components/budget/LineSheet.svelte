@@ -3,9 +3,17 @@
   import { parseAmount } from '../../lib/amount';
   import { colorClass, natureOf } from '../../lib/boxes';
   import { write } from '../../lib/budget.svelte';
-  import { amountInput } from '../../lib/format';
+  import { amountInput, formatShare, parseShare } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
-  import type { Budget, Frequency, Line, LinePatch, Share, SplitMode } from '../../lib/types';
+  import type {
+    Budget,
+    Frequency,
+    Line,
+    LinePatch,
+    PercentShare,
+    Share,
+    SplitMode,
+  } from '../../lib/types';
   import { remove } from '../../lib/ui.svelte';
   import Amount from '../Amount.svelte';
   import Icon from '../Icon.svelte';
@@ -37,6 +45,20 @@
       return share ? amountInput(share.amount_cents) : '';
     }),
   );
+  let percents = $state(
+    members.map((member) =>
+      formatShare(
+        initial.percent_shares?.find((item) => item.member_id === member.id)?.share_bp ?? 5000,
+      ),
+    ),
+  );
+
+  // Two members: typing one share fills the other up to 100.
+  function complement(index: number) {
+    const bp = parseShare(percents[index] ?? '');
+    if (bp !== null && members.length === 2) percents[1 - index] = formatShare(10_000 - bp);
+  }
+
   let countsInSplit = $state(initial.counts_in_split);
   let provision = $state(initial.is_provision);
   let note = $state(initial.note);
@@ -74,6 +96,18 @@
           return;
         }
         patch.fixed_shares = shares;
+      }
+      if (split === 'percent') {
+        const shares = members.map((member, index) => ({
+          member_id: member.id,
+          share_bp: parseShare(percents[index] ?? ''),
+        }));
+        const valid = shares.filter((item): item is PercentShare => item.share_bp !== null);
+        if (valid.length !== members.length) {
+          error = fr.line.invalidShare;
+          return;
+        }
+        patch.percent_shares = valid;
       }
     }
     busy = true;
@@ -160,13 +194,33 @@
     <fieldset>
       <legend class="mb-2 text-sm text-muted">{fr.line.split}</legend>
       <div class="flex flex-wrap gap-2">
-        {#each ['equal', 'income', 'fixed'] as const as value (value)}
+        {#each ['equal', 'percent', 'income', 'fixed'] as const as value (value)}
           <label class="choice">
             <input type="radio" class="cover" {value} bind:group={split} />
             {fr.line.splits[value]}
           </label>
         {/each}
       </div>
+      {#if split === 'percent'}
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          {#each members as member, index (member.id)}
+            <label class="grid content-end gap-1 text-sm">
+              {fr.line.percentShare(member.name)}
+              <input
+                class="field text-base text-text text-right"
+                bind:value={percents[index]}
+                oninput={() => {
+                  complement(index);
+                }}
+                inputmode="decimal"
+                maxlength="6"
+                autocomplete="off"
+              />
+            </label>
+          {/each}
+        </div>
+        <p class="mt-1 text-xs text-muted">{fr.line.percentHint}</p>
+      {/if}
       {#if split === 'fixed'}
         <div class="mt-3 grid grid-cols-2 gap-2">
           {#each members as member, index (member.id)}

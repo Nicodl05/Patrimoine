@@ -36,7 +36,7 @@ for (const theme of ['light', 'dark'] as const) {
       }
       await page.goto('/invest');
       await page.getByTestId('class-pea').click();
-      await page.getByRole('button', { name: fr.invest.details('PEA Alex') }).click();
+      await page.getByRole('button', { name: fr.invest.details('PEA Nico') }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await shot('investsheet');
       await page.goto('/budget');

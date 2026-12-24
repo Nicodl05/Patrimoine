@@ -142,7 +142,7 @@ Alertes, courtes et utiles : reste négatif, reste sous 5 % des revenus.
 - On peut la déplacer vers une autre box.
 - Le menu « ... » ouvre les détails :
   - fréquence : mensuelle, trimestrielle, annuelle ;
-  - répartition : 50/50, selon les revenus, montants fixes ;
+  - répartition : 50/50, selon les revenus, montants fixes, pourcentages ;
   - provision (dépense irrégulière), note.
 - Par défaut, une ligne est mensuelle, commune et partagée 50/50.
 - Une ligne non mensuelle montre les deux valeurs : « 930 €/trimestre · 310 €/mois ».
@@ -221,6 +221,7 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
    - 50/50 : moitié chacun.
    - Selon les revenus : au prorata des revenus avant impôt. Chaque revenu a une case « compte dans la répartition », cochée par défaut. Sans revenu, on revient à 50/50.
    - Montants fixes : la somme doit égaler le montant mensuel, sinon erreur claire.
+   - Pourcentages : la somme doit égaler 100 %, sinon erreur claire. Possible sur toute ligne commune, prêt compris.
    - Les deux parts font **toujours exactement** le total arrondi au centime. Le centime restant va toujours au même membre.
 3. **Reste d'un membre** = ses revenus − ses impôts − ses dépenses personnelles − sa part des dépenses communes et du logement − son épargne. Le reste du foyer est la somme des deux.
 4. Les montants sont stockés **en centimes entiers**, jamais en nombres à virgule flottante. Tous les calculs sont faits côté serveur ; l'interface ne fait qu'afficher.
@@ -231,6 +232,7 @@ Membres (prénom, couleur, mot de passe), thème, import du budget, export compl
 
 - Quantités et prix sont stockés en texte décimal exact (8 décimales au plus pour les quantités, 6 pour les prix) et transportés en chaînes décimales. Valeur d'une ligne = quantité × prix, arrondie au centime (demi-centime vers le haut).
 - **Patrimoine net** = actifs − capital restant dû. Part d'une classe = sa valeur ÷ total des actifs ; la part du crédit = capital restant ÷ total des actifs. Un bien ou un crédit commun est partagé 50/50.
+- **Vue d'un membre** (Budget et Invest) : ses lignes et placements personnels, plus sa part des lignes communes selon leur répartition, et la moitié des placements, biens et crédits communs. Tous les crédits sont immobiliers : valeur nette immobilière = biens − capital restant dû.
 - **Variation du mois** = valeur actuelle − dernière valeur connue au dernier jour du mois précédent (jours de Paris). Elle inclut les versements : ce n'est pas une performance. Une ligne sans relevé antérieur, ou de base 0, est exclue et signalée comme nouvelle. Pour le crédit, le capital remboursé augmente le patrimoine net.
 
 ---

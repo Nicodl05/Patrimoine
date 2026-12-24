@@ -59,6 +59,14 @@ class FixedShare(_Request):
 FixedShares = Annotated[list[FixedShare], Field(min_length=2, max_length=2)]
 
 
+class PercentShare(_Request):
+    member_id: Id
+    share_bp: Annotated[int, Field(strict=True, ge=0, le=10_000)]
+
+
+PercentShares = Annotated[list[PercentShare], Field(min_length=2, max_length=2)]
+
+
 class LineCreate(_Request):
     box_id: Id
     name: str = Field(max_length=200)
@@ -67,13 +75,14 @@ class LineCreate(_Request):
     owner_id: Id | None = None
     split_mode: SplitMode = "equal"
     fixed_shares: FixedShares | None = None
+    percent_shares: PercentShares | None = None
     counts_in_split: bool = True
     is_provision: bool = False
     note: str = Field(default="", max_length=2000)
 
 
 class LineUpdate(_Patch):
-    _nullable = frozenset({"owner_id", "fixed_shares"})
+    _nullable = frozenset({"owner_id", "fixed_shares", "percent_shares"})
 
     box_id: Id | None = None
     name: str | None = Field(default=None, max_length=200)
@@ -82,6 +91,7 @@ class LineUpdate(_Patch):
     owner_id: Id | None = None
     split_mode: SplitMode | None = None
     fixed_shares: FixedShares | None = None
+    percent_shares: PercentShares | None = None
     counts_in_split: bool | None = None
     is_provision: bool | None = None
     note: str | None = Field(default=None, max_length=2000)
@@ -102,6 +112,11 @@ class ShareOut(_Out):
     amount_cents: int
 
 
+class PercentShareOut(_Out):
+    member_id: int
+    share_bp: int
+
+
 class LineOut(_Out):
     id: int
     box_id: int
@@ -112,6 +127,7 @@ class LineOut(_Out):
     owner_id: int | None
     split_mode: SplitMode
     fixed_shares: list[ShareOut] | None
+    percent_shares: list[PercentShareOut] | None
     shares: list[ShareOut]
     counts_in_split: bool
     is_provision: bool

@@ -11,4 +11,4 @@ export const PAGE_PATHS = [
 export const STATE = 'test-results/demo-session.json';
 
 // Public credentials of the demo database.
-export const DEMO_USER = { name: 'Alex', password: 'demo-foyer-lapin-bleu' };
+export const DEMO_USER = { name: 'Nico', password: 'demo-foyer-lapin-bleu' };

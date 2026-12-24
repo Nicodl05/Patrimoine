@@ -29,7 +29,7 @@ Après une mise à jour du code : `docker compose up -d --build`.
 | `make lint`  | vérifications de style et de types                     |
 | `make build` | construit l'image de production                        |
 
-`make dev` et `make demo` servent l'interface sur <http://localhost:5173> (port affiché par Vite). Comptes de démo, publics : `Alex` / `demo-foyer-lapin-bleu` et `Sam` / `demo-foyer-tortue-verte`.
+`make dev` et `make demo` servent l'interface sur <http://localhost:5173> (port affiché par Vite). Comptes de démo, publics : `Nico` / `demo-foyer-lapin-bleu` et `Maëlys` / `demo-foyer-tortue-verte`.
 
 ## Mot de passe oublié
 

@@ -39,6 +39,13 @@ class LineData:
     counts_in_split: bool = True
     is_provision: bool = False
     note: str = ""
+    percent_shares: dict[int, int] | None = None  # member id to basis points
+
+
+@dataclass(frozen=True)
+class PercentShare:
+    member_id: int
+    share_bp: int
 
 
 @dataclass(frozen=True)
@@ -65,6 +72,7 @@ class LineView:
     owner_id: int | None
     split_mode: rules.SplitMode
     fixed_shares: list[Share] | None
+    percent_shares: list[PercentShare] | None
     shares: list[Share]
     counts_in_split: bool
     is_provision: bool
@@ -152,6 +160,9 @@ def _rule_line(row: BudgetLine, kind: str | None, members: Sequence[int]) -> rul
         split_mode=cast("rules.SplitMode", row.split_mode),
         fixed=fixed,
         counts_in_split=row.counts_in_split,
+        percent=None
+        if row.percent_first_bp is None
+        else (row.percent_first_bp, rules.FULL_BP - row.percent_first_bp),
     )
 
 
@@ -172,6 +183,9 @@ def _line_view(
         owner_id=row.owner_id,
         split_mode=line.split_mode,
         fixed_shares=None if line.fixed is None else _shares(members, line.fixed),
+        percent_shares=None
+        if line.percent is None
+        else [PercentShare(m, bp) for m, bp in zip(members, line.percent, strict=True)],
         shares=_shares(members, rules.line_shares(line, incomes)),
         counts_in_split=row.counts_in_split,
         is_provision=row.is_provision,
@@ -200,16 +214,42 @@ def _pies(boxes: Sequence[BoxView], members: Sequence[int]) -> list[PieView]:
     return [PieView(scope, member, *rules.pie(infos, amounts)) for scope, member, amounts in scopes]
 
 
-def _snapshot(db: Session) -> Snapshot:
+def _only(index: int | None, pair: rules.Pair) -> rules.Pair:
+    """In the view of one member, the other one bears nothing."""
+    if index is None:
+        return pair
+    return (pair[0], 0) if index == 0 else (0, pair[1])
+
+
+def _snapshot(db: Session, member_id: int | None = None) -> Snapshot:
+    """The household budget, or the part of one member.
+
+    In the latter case lines keep what was typed (amount, shares of both), while
+    `monthly_cents` and every total only count what this member bears.
+    """
     members = list(db.scalars(select(Member).order_by(Member.id)))
     ids = [member.id for member in members]
+    if member_id is not None and member_id not in ids:
+        raise NotFoundError
+    index = None if member_id is None else ids.index(member_id)
     boxes = _live_boxes(db)
     kinds = {box.id: box.special_kind for box in boxes}
     rows = [row for row in _live_lines(db) if row.box_id in kinds]
     lines = [_rule_line(row, kinds[row.box_id], ids) for row in rows]
     incomes = rules.split_basis(lines)
+    if index is not None:  # the split basis stays that of the household
+        keep = [line.owner in (None, index) for line in lines]
+        rows = [row for row, kept in zip(rows, keep, strict=True) if kept]
+        lines = [line for line, kept in zip(lines, keep, strict=True) if kept]
     views = [_line_view(row, line, ids, incomes) for row, line in zip(rows, lines, strict=True)]
-    per_member, household = rules.totals(lines)
+    if index is None:
+        per_member, household = rules.totals(lines)
+    else:
+        views = [replace(v, monthly_cents=v.shares[index].amount_cents) for v in views]
+        # Totals of all the lines given, on the household basis.
+        household = rules.member_totals(lines, incomes, index)
+        nothing = rules.member_totals((), incomes, index)
+        per_member = (household, nothing) if index == 0 else (nothing, household)
 
     by_box: dict[int, list[LineView]] = {box.id: [] for box in boxes}
     for view in views:
@@ -232,7 +272,12 @@ def _snapshot(db: Session) -> Snapshot:
                 else None,
                 member_totals=_shares(
                     ids,
-                    rules.sum_shares((line for line in lines if line.box_id == box.id), incomes),
+                    _only(
+                        index,
+                        rules.sum_shares(
+                            (line for line in lines if line.box_id == box.id), incomes
+                        ),
+                    ),
                 ),
                 lines=by_box[box.id],
             )
@@ -267,9 +312,9 @@ def read_snapshot(db: Session) -> Snapshot:
     return _snapshot(db)
 
 
-def snapshot(ctx: AppContext) -> Snapshot:
+def snapshot(ctx: AppContext, member_id: int | None = None) -> Snapshot:
     with ctx.db.begin() as db:
-        return _snapshot(db)
+        return _snapshot(db, member_id)
 
 
 # Boxes
@@ -460,7 +505,14 @@ def normalise_line(data: LineData, members: Sequence[int]) -> LineData:
         if data.owner_id not in members:
             raise InvalidInputError("Ce membre n'existe pas", "owner_id")
         # A personal line has no split: it starts again at 50/50 if it becomes common.
-        return replace(data, name=name, note=note, split_mode="equal", fixed_shares=None)
+        return replace(
+            data,
+            name=name,
+            note=note,
+            split_mode="equal",
+            fixed_shares=None,
+            percent_shares=None,
+        )
     fixed = None
     if data.split_mode == "fixed":
         shares = data.fixed_shares
@@ -473,7 +525,23 @@ def normalise_line(data: LineData, members: Sequence[int]) -> LineData:
             )
         except rules.SplitError as exc:
             raise InvalidInputError(str(exc), "fixed_shares") from None
-    return replace(data, name=name, note=note, fixed_shares=data.fixed_shares if fixed else None)
+    percent = None
+    if data.split_mode == "percent":
+        given = data.percent_shares
+        if given is not None and set(given) != set(members):
+            raise InvalidInputError("Indiquez un pourcentage pour chaque membre", "percent_shares")
+        percent = None if given is None else (given[members[0]], given[members[1]])
+        try:
+            rules.split(0, "percent", percent=percent)
+        except rules.SplitError as exc:
+            raise InvalidInputError(str(exc), "percent_shares") from None
+    return replace(
+        data,
+        name=name,
+        note=note,
+        fixed_shares=data.fixed_shares if fixed else None,
+        percent_shares=data.percent_shares if percent else None,
+    )
 
 
 def _apply(row: BudgetLine, data: LineData, members: Sequence[int]) -> None:
@@ -486,6 +554,8 @@ def _apply(row: BudgetLine, data: LineData, members: Sequence[int]) -> None:
     row.split_mode = data.split_mode
     row.fixed_first_cents = None if shares is None else shares[members[0]]
     row.fixed_second_cents = None if shares is None else shares[members[1]]
+    percent = data.percent_shares
+    row.percent_first_bp = None if percent is None else percent[members[0]]
     row.counts_in_split = data.counts_in_split
     row.is_provision = data.is_provision
     row.note = data.note
@@ -495,7 +565,12 @@ def _data(row: BudgetLine, members: Sequence[int]) -> LineData:
     fixed = None
     if row.fixed_first_cents is not None and row.fixed_second_cents is not None:
         fixed = {members[0]: row.fixed_first_cents, members[1]: row.fixed_second_cents}
+    percent = None
+    if row.percent_first_bp is not None:
+        first = row.percent_first_bp
+        percent = {members[0]: first, members[1]: rules.FULL_BP - first}
     return LineData(
+        percent_shares=percent,
         box_id=row.box_id,
         name=row.name,
         amount_cents=row.amount_cents,

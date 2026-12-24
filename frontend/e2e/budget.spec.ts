@@ -87,7 +87,7 @@ test('a box with three lines takes under 30 seconds and everything follows', asy
     .getByRole('button', { name: fr.budget.ownerAction('Jouets', fr.budget.common) })
     .click();
   await expect(
-    card.getByRole('button', { name: fr.budget.ownerAction('Jouets', 'Alex') }),
+    card.getByRole('button', { name: fr.budget.ownerAction('Jouets', 'Nico') }),
   ).toBeVisible();
 
   // Highlight works both ways.
@@ -105,15 +105,15 @@ test('a box with three lines takes under 30 seconds and everything follows', asy
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(fr.line.frequencies.quarterly).check();
   await dialog.getByLabel(fr.line.splits.fixed).check();
-  await dialog.getByLabel(fr.line.fixedShare('Alex')).fill('1');
-  await dialog.getByLabel(fr.line.fixedShare('Sam')).fill('1');
+  await dialog.getByLabel(fr.line.fixedShare('Nico')).fill('1');
+  await dialog.getByLabel(fr.line.fixedShare('Maëlys')).fill('1');
   errors = [];
   await dialog.getByRole('button', { name: fr.line.save }).click();
   await expect(dialog.getByRole('alert')).toContainText('333,33');
   expect(errors.every((text) => text.includes('422'))).toBe(true);
   errors = [];
-  await dialog.getByLabel(fr.line.fixedShare('Alex')).fill('200');
-  await dialog.getByLabel(fr.line.fixedShare('Sam')).fill('133,33');
+  await dialog.getByLabel(fr.line.fixedShare('Nico')).fill('200');
+  await dialog.getByLabel(fr.line.fixedShare('Maëlys')).fill('133,33');
   await dialog.getByRole('button', { name: fr.line.save }).click();
   await expect(dialog).toBeHidden();
   await expect(card.getByText(/1\s?000\s€\/trimestre/)).toBeVisible();
@@ -234,7 +234,7 @@ test('the detail page shows every line, edits it and jumps between boxes', async
 
 test('only boxes of the same nature are offered as targets', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: fr.budget.details('Salaire Alex') }).click();
+  await page.getByRole('button', { name: fr.budget.details('Salaire Nico') }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: 'Revenus', exact: true })).toBeChecked();
   await expect(dialog.getByRole('radio', { name: 'Transport', exact: true })).toHaveCount(0);

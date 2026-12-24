@@ -461,14 +461,18 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
     await expect(sheet).toBeHidden();
   };
 
-  await page.getByTestId('class-real_estate').click();
-  await expect(detail).toContainText(fr.wealth.emptyClass);
-  await detail.getByRole('button', { name: fr.invest.add }).click();
+  // Nothing owned yet: the class is left out of the list, the block offers to add one.
+  await expect(page.getByTestId('class-real_estate')).toHaveCount(0);
+  const estate = page.getByTestId('real-estate');
+  await expect(estate).toContainText(fr.wealth.noProperty);
+  await estate.getByRole('button', { name: fr.wealth.addProperty }).click();
   await sheet.getByLabel(fr.invest.name).fill('Appartement fictif');
   await sheet.getByLabel(fr.invest.value).fill('265000');
   await sheet.getByLabel(fr.wealth.purchasePrice).fill('240000');
   await save(fr.invest.add);
+  await page.getByTestId('class-real_estate').click();
   await expect(detail).toContainText(/240\s?000\s€/);
+  await expect(page.getByTestId('estate-equity')).toContainText(/265\s?000\s€/);
 
   await page.getByRole('button', { name: fr.wealth.addLoan }).click();
   await sheet.getByLabel(fr.wealth.loanName).fill('Prêt fictif');
@@ -484,6 +488,8 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await sheet.getByLabel(fr.wealth.remaining).fill('212000');
   await save(fr.wealth.saveChanges);
   await expect(total).toContainText(/53\s?500\s€/);
+  await expect(page.getByTestId('estate-debt')).toContainText(/212\s?000\s€/);
+  await expect(page.getByTestId('estate-equity')).toContainText(/53\s?000\s€/);
 
   // A line typed by hand replaces the value of the envelope, after a confirmation.
   await page.getByTestId('class-pea').click();
@@ -518,6 +524,9 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await expect(total).toContainText(/96\s?100\s€/);
   const lines = detail.getByTestId('holding-line');
   await expect(lines).toHaveText([/ETF Monde/, /ETF Europe/, /Liquidités PEA/]);
+  // Units, buy price and gain only show on demand.
+  await expect(lines.first()).not.toContainText('PRU');
+  for (const name of [/ETF Monde/, /ETF Europe/]) await lines.getByRole('button', { name }).click();
   await expect(lines.first()).toContainText(/100\s×\s+PRU\s+220,00\s€\s·\s+Cours\s+274,00\s€/);
   await expect(lines.first()).toContainText(/\+5\s?400\s€\s*\(\+24,6\s%\)/);
   await expect(lines.nth(1)).toContainText(/−700\s€/);
@@ -536,6 +545,8 @@ test('property, loan, holding lines and the broker import', async ({ page }) => 
   await expect(lines).toHaveCount(3);
 
   // Edit a line, delete it, undo.
+  const europe = lines.getByRole('button', { name: /^ETF Europe/ });
+  if ((await europe.getAttribute('aria-expanded')) === 'false') await europe.click();
   await detail.getByRole('button', { name: fr.wealth.editLine('ETF Europe fictif') }).click();
   await sheet.getByLabel(fr.wealth.lastPrice).fill('120,5');
   await save(fr.wealth.saveChanges);

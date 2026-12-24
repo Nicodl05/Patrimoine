@@ -70,3 +70,32 @@ export function spaced(rects: readonly Rect[], gap: number, min = 2): Rect[] {
     height: Math.max(min, rect.height - gap),
   }));
 }
+
+/**
+ * Same layout, with small weights raised until every tile reaches the minimum size, so that
+ * it can be read. The labels keep the exact shares; only the areas are adjusted.
+ */
+export function squarifyReadable(
+  weights: readonly number[],
+  width: number,
+  height: number,
+  minWidth: number,
+  minHeight: number,
+): Rect[] {
+  const largest = weights[0] ?? 0;
+  const steps = 400;
+  let rects = squarify(weights, width, height);
+  for (
+    let step = 1;
+    step <= steps && rects.some((rect) => rect.width < minWidth || rect.height < minHeight);
+    step += 1
+  ) {
+    const floor = (largest * step) / steps;
+    rects = squarify(
+      weights.map((weight) => Math.max(weight, floor)),
+      width,
+      height,
+    );
+  }
+  return rects;
+}

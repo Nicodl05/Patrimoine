@@ -40,8 +40,8 @@ def _change(result: tuple[int, investments.Portfolio]) -> schemas.PortfolioChang
 
 
 @router.get("")
-def get_portfolio(ctx: Context) -> schemas.PortfolioOut:
-    return schemas.PortfolioOut.model_validate(investments.portfolio(ctx))
+def get_portfolio(ctx: Context, member: int | None = None) -> schemas.PortfolioOut:
+    return schemas.PortfolioOut.model_validate(investments.portfolio(ctx, member))
 
 
 @router.post("", status_code=201)

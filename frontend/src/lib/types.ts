@@ -1,6 +1,6 @@
 /** Mirrors the budget and auth schemas of backend/openapi.json. Money is integer cents. */
 export type Frequency = 'monthly' | 'quarterly' | 'annual';
-export type SplitMode = 'equal' | 'income' | 'fixed';
+export type SplitMode = 'equal' | 'income' | 'fixed' | 'percent';
 export type BoxKind = 'income' | 'tax' | 'housing' | 'saving';
 export type Status = 'green' | 'orange' | 'red';
 
@@ -15,6 +15,11 @@ export interface Share {
   amount_cents: number;
 }
 
+export interface PercentShare {
+  member_id: number;
+  share_bp: number;
+}
+
 export interface Line {
   id: number;
   box_id: number;
@@ -25,6 +30,7 @@ export interface Line {
   owner_id: number | null;
   split_mode: SplitMode;
   fixed_shares: Share[] | null;
+  percent_shares: PercentShare[] | null;
   shares: Share[];
   counts_in_split: boolean;
   is_provision: boolean;
@@ -104,6 +110,7 @@ export interface LinePatch {
   owner_id?: number | null;
   split_mode?: SplitMode;
   fixed_shares?: Share[] | null;
+  percent_shares?: PercentShare[] | null;
   counts_in_split?: boolean;
   is_provision?: boolean;
   note?: string;
@@ -243,6 +250,12 @@ export interface Wealth {
   new_count: number;
   comparable_from: string | null;
   classes: WealthClassSummary[];
+  real_estate: {
+    value_cents: number;
+    debt_cents: number;
+    equity_cents: number;
+    purchase_price_cents: number | null;
+  };
   members: { member_id: number; assets_cents: number; debt_cents: number; net_cents: number }[];
 }
 

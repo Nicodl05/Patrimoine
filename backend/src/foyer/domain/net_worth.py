@@ -60,6 +60,7 @@ class Position:
     owner: int | None  # 0 or 1 for a personal one, None for a common one
     value_cents: int
     history: History
+    purchase_price_cents: int | None = None  # properties only
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,16 @@ class MemberWorth:
 
 
 @dataclass(frozen=True)
+class RealEstate:
+    """The properties against the loans, which are all property loans."""
+
+    value_cents: int
+    debt_cents: int
+    equity_cents: int  # value minus debt, may be negative
+    purchase_price_cents: int | None  # None unless known for every property with a value
+
+
+@dataclass(frozen=True)
 class Wealth:
     assets_cents: int
     debt_cents: int
@@ -99,6 +110,7 @@ class Wealth:
     comparable_from: str | None  # first month (YYYY-MM) with something to compare with
     classes: list[ClassSummary]  # every asset class by value, then the loans if any
     members: tuple[MemberWorth, MemberWorth]
+    real_estate: RealEstate
 
 
 def _previous(history: History, today: date) -> int | None:
@@ -155,6 +167,15 @@ def _comparable_from(positions: Sequence[Position]) -> str | None:
     return f"{year:04d}-{month + 1:02d}"
 
 
+def _real_estate(positions: Sequence[Position], debt: int) -> RealEstate:
+    owned = [item for item in positions if item.wealth_class == "real_estate"]
+    value = sum(item.value_cents for item in owned)
+    prices = [item.purchase_price_cents for item in owned if item.purchase_price_cents is not None]
+    unknown = any(item.purchase_price_cents is None and item.value_cents for item in owned)
+    price = sum(prices) if prices and not unknown else None
+    return RealEstate(value, debt, value - debt, price)
+
+
 def summarise(positions: Sequence[Position], today: date) -> Wealth:
     """Everything the wealth view displays; the common part is split 50/50 once."""
     loans = [item for item in positions if item.wealth_class == "loan"]
@@ -189,4 +210,5 @@ def summarise(positions: Sequence[Position], today: date) -> Wealth:
         comparable_from=_comparable_from(positions),
         classes=classes,
         members=(first_member, second_member),
+        real_estate=_real_estate(positions, debt),
     )

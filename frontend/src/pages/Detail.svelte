@@ -5,6 +5,7 @@
   import SaveStatus from '../components/budget/SaveStatus.svelte';
   import BoxDetail from '../components/detail/BoxDetail.svelte';
   import PageHeader from '../components/PageHeader.svelte';
+  import ScopeSelector from '../components/ScopeSelector.svelte';
   import { colorClass } from '../lib/boxes';
   import { loadBudget, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
@@ -22,6 +23,8 @@
 <PageHeader title={fr.nav.detail} intro={fr.detail.intro}>
   {#snippet status()}<SaveStatus />{/snippet}
 </PageHeader>
+
+<ScopeSelector onchange={() => void loadBudget()} />
 
 {#if !budget}
   {#if store.loadFailed}

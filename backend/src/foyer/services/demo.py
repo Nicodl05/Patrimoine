@@ -14,25 +14,28 @@ from foyer.services.context import AppContext
 
 # Public, fictitious credentials, only ever valid on the demo database.
 DEMO_MEMBERS = (
-    members.NewMember("Alex", "#2563eb", PUBLIC_DEMO_PASSWORDS[0]),
-    members.NewMember("Sam", "#db2777", PUBLIC_DEMO_PASSWORDS[1]),
+    members.NewMember("Nico", "#2563eb", PUBLIC_DEMO_PASSWORDS[0]),
+    members.NewMember("Maëlys", "#db2777", PUBLIC_DEMO_PASSWORDS[1]),
 )
 
-_ALEX, _SAM = 0, 1
+_NICO, _MAELYS = 0, 1
+
+# First and second member, in basis points, of the lines split by percentage.
+_PERCENT = (6_000, 4_000)
 
 # box name: (label, cents, frequency, owner index or None, split mode, is provision)
 _Row = tuple[str, int, rules.Frequency, int | None, rules.SplitMode, bool]
 _LINES: dict[str, tuple[_Row, ...]] = {
     "Revenus": (
-        ("Salaire Alex", 285_000, "monthly", _ALEX, "equal", False),
-        ("Salaire Sam", 231_000, "monthly", _SAM, "equal", False),
+        ("Salaire Nico", 285_000, "monthly", _NICO, "equal", False),
+        ("Salaire Maëlys", 231_000, "monthly", _MAELYS, "equal", False),
     ),
     "Impôts": (
-        ("Impôt sur le revenu Alex", 21_800, "monthly", _ALEX, "equal", False),
-        ("Impôt sur le revenu Sam", 13_900, "monthly", _SAM, "equal", False),
+        ("Impôt sur le revenu Nico", 21_800, "monthly", _NICO, "equal", False),
+        ("Impôt sur le revenu Maëlys", 13_900, "monthly", _MAELYS, "equal", False),
     ),
     "Logement": (
-        ("Prêt immobilier", 112_000, "monthly", None, "income", False),
+        ("Prêt immobilier", 112_000, "monthly", None, "percent", False),
         ("Charges de copropriété", 42_000, "quarterly", None, "income", False),
         ("Taxe foncière", 96_000, "annual", None, "income", False),
         ("Électricité", 8_400, "monthly", None, "equal", False),
@@ -40,37 +43,37 @@ _LINES: dict[str, tuple[_Row, ...]] = {
     "Alimentation": (
         ("Courses", 52_000, "monthly", None, "equal", False),
         ("Marché et fromager", 9_000, "monthly", None, "equal", False),
-        ("Déjeuners au travail", 7_500, "monthly", _ALEX, "equal", False),
+        ("Déjeuners au travail", 7_500, "monthly", _NICO, "equal", False),
     ),
     "Transport": (
         ("Parking", 9_500, "monthly", None, "equal", False),
-        ("Carte de transport", 8_880, "monthly", _SAM, "equal", False),
+        ("Carte de transport", 8_880, "monthly", _MAELYS, "equal", False),
         ("Carburant", 8_000, "monthly", None, "equal", False),
     ),
     "Abonnements & télécom": (
         ("Internet", 3_499, "monthly", None, "equal", False),
-        ("Mobile Alex", 1_599, "monthly", _ALEX, "equal", False),
-        ("Mobile Sam", 1_299, "monthly", _SAM, "equal", False),
+        ("Mobile Nico", 1_599, "monthly", _NICO, "equal", False),
+        ("Mobile Maëlys", 1_299, "monthly", _MAELYS, "equal", False),
         ("Vidéo en ligne", 1_399, "monthly", None, "equal", False),
     ),
     "Assurances": (
         ("Assurance habitation", 24_600, "annual", None, "equal", False),
         ("Assurance auto", 58_800, "annual", None, "equal", False),
     ),
-    "Santé": (("Mutuelle Sam", 3_850, "monthly", _SAM, "equal", False),),
+    "Santé": (("Mutuelle Maëlys", 3_850, "monthly", _MAELYS, "equal", False),),
     "Loisirs & sorties": (
         ("Restaurants", 16_000, "monthly", None, "equal", False),
-        ("Salle de sport", 3_990, "monthly", _ALEX, "equal", False),
-        ("Cours de poterie", 12_000, "quarterly", _SAM, "equal", False),
+        ("Salle de sport", 3_990, "monthly", _NICO, "equal", False),
+        ("Cours de poterie", 12_000, "quarterly", _MAELYS, "equal", False),
     ),
     "Vacances": (("Vacances d'été", 216_000, "annual", None, "income", True),),
     "Cadeaux": (("Cadeaux et fêtes", 60_000, "annual", None, "equal", True),),
-    "Soins personnels": (("Coiffeur", 4_500, "monthly", _SAM, "equal", False),),
-    "Frais bancaires": (("Cotisation de carte", 4_400, "annual", _ALEX, "equal", False),),
+    "Soins personnels": (("Coiffeur", 4_500, "monthly", _MAELYS, "equal", False),),
+    "Frais bancaires": (("Cotisation de carte", 4_400, "annual", _NICO, "equal", False),),
     "Épargne": (
         ("Livret commun", 30_000, "monthly", None, "equal", False),
-        ("Épargne Alex", 25_000, "monthly", _ALEX, "equal", False),
-        ("Épargne Sam", 15_000, "monthly", _SAM, "equal", False),
+        ("Épargne Nico", 25_000, "monthly", _NICO, "equal", False),
+        ("Épargne Maëlys", 15_000, "monthly", _MAELYS, "equal", False),
     ),
 }
 
@@ -84,52 +87,44 @@ class _Holding:
     values: tuple[int, ...]  # at the end of each of the last months
     zones: dict[Zone, int]
     asset_classes: dict[AssetClass, int]
+    purchase_price_cents: int | None = None
 
 
-# Fictitious allocations.
+# Fictitious figures and allocations, those of the mockup (docs/maquette).
 _INVESTMENTS: tuple[_Holding, ...] = (
     _Holding(
-        "PEA Alex",
+        "PEA Nico",
         "pea",
-        _ALEX,
+        _NICO,
         15_000,
-        (820_000, 851_000, 839_000, 874_000, 902_000, 931_000),
+        (3_850_000, 3_920_000, 3_990_000, 4_080_000, 4_162_000, 4_260_000),
         {"france": 3_500, "europe_ex_france": 4_000, "usa": 2_500},
-        {"equity": 9_800, "cash": 200},
+        {"equity": 9_000, "cash": 1_000},
     ),
     _Holding(
         "Livret commun",
         "livret",
         None,
         30_000,
-        (600_000, 630_000, 660_000, 640_000, 670_000, 700_000),
+        (1_680_000, 1_710_000, 1_740_000, 1_770_000, 1_800_000, 1_840_000),
         {"france": 10_000},
         {"cash": 10_000},
-    ),
-    _Holding(
-        "Assurance-vie Sam",
-        "assurance_vie",
-        _SAM,
-        10_000,
-        (1_210_000, 1_224_000, 1_231_000, 1_252_000, 1_265_000, 1_281_000),
-        {"france": 4_000, "europe_ex_france": 1_500, "usa": 2_000, "emerging": 500},
-        {"euro_fund": 6_000, "equity": 3_000, "bonds": 1_000},
     ),
     _Holding(
         "SCPI commune",
         "scpi",
         None,
         5_000,
-        (500_000, 500_000, 505_000, 505_000, 510_000, 510_000),
+        (1_990_000, 1_992_000, 1_994_000, 1_996_000, 1_998_000, 2_000_000),
         {"france": 7_000, "europe_ex_france": 3_000},
         {"real_estate": 10_000},
     ),
     _Holding(
         "Portefeuille crypto",
         "crypto",
-        _ALEX,
+        _NICO,
         0,
-        (90_000, 76_000, 104_000, 98_000),
+        (900_000, 760_000, 1_040_000, 1_004_000, 980_000),
         {},
         {"other": 10_000},
     ),
@@ -138,16 +133,17 @@ _INVESTMENTS: tuple[_Holding, ...] = (
         "real_estate",
         None,
         0,
-        (24_000_000, 24_000_000, 24_200_000, 24_200_000, 24_500_000, 24_500_000),
+        (26_000_000, 26_000_000, 26_200_000, 26_200_000, 26_500_000, 26_500_000),
         {"france": 10_000},
         {"real_estate": 10_000},
+        purchase_price_cents=24_000_000,
     ),
     _Holding(
-        "CTO Sam",
+        "CTO Maëlys",
         "cto",
-        _SAM,
+        _MAELYS,
         5_000,
-        (250_000, 262_000, 258_000, 271_000, 280_000, 284_000),
+        (1_250_000, 1_312_000, 1_298_000, 1_351_000, 1_389_000, 1_420_000),
         {"usa": 7_000, "europe_ex_france": 3_000},
         {"equity": 10_000},
     ),
@@ -166,20 +162,20 @@ def _cash(cents: int) -> holdings.LineData:
 
 # Fictitious securities: ZZ is not a country.
 _DEMO_LINES: dict[str, tuple[holdings.LineData, ...]] = {
-    "PEA Alex": (
-        _security("Fonds indiciel Monde (fictif)", "ZZ0000000016", "180", "24.10", "28.35"),
-        _security("Fonds indiciel Europe (fictif)", "ZZ0000000024", "95", "38.50", "41.20"),
-        _cash(31_700),
+    "PEA Nico": (
+        _security("ETF MSCI World", "ZZ0000000016", "1000", "24.10", "27.40"),
+        _security("ETF Europe 600", "ZZ0000000024", "250", "41.50", "45.20"),
+        _cash(390_000),
     ),
-    "CTO Sam": (
-        _security("Société Exemple (fictive)", "ZZ0000000032", "12.5", "96.00", "88.40"),
-        _security("Fonds indiciel Tech (fictif)", "ZZ0000000040", "40", "37.25", "44.10"),
-        _cash(4_250),
+    "CTO Maëlys": (
+        _security("Société Exemple (fictive)", "ZZ0000000032", "100", "96.00", "88.40"),
+        _security("Fonds indiciel Tech (fictif)", "ZZ0000000040", "120", "37.25", "44.10"),
+        _cash(6_800),
     ),
 }
 
 # Remaining capital of the fictitious mortgage at the end of each of the last months.
-_DEMO_LOAN = (15_420_000, 15_336_000, 15_252_000, 15_168_000, 15_084_000, 15_000_000)
+_DEMO_LOAN = (21_620_000, 21_536_000, 21_452_000, 21_368_000, 21_284_000, 21_200_000)
 
 
 def _month_day(today: date, months_back: int) -> date:
@@ -230,6 +226,7 @@ def _seed_investments(ctx: AppContext) -> None:
                 monthly_contribution_cents=item.monthly_cents,
                 zones=item.zones,
                 asset_classes=item.asset_classes,
+                purchase_price_cents=item.purchase_price_cents,
             )
             row = investments.add_investment(db, data, _month_day(today, len(values) - 1))
             for index, value in enumerate(values[1:], start=1):
@@ -259,6 +256,9 @@ def _seed_budget(ctx: AppContext) -> None:
                         frequency=frequency,
                         owner_id=None if owner is None else ids[owner],
                         split_mode=mode,
+                        percent_shares=dict(zip(ids, _PERCENT, strict=True))
+                        if mode == "percent"
+                        else None,
                         is_provision=provision,
                     ),
                 )

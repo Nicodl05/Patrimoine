@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isHalved } from '../../lib/scope.svelte';
   import { fr } from '../../lib/i18n/fr';
   import { session } from '../../lib/session.svelte';
   import type { HoldingLine, Investment, Loan, Portfolio, WealthClass } from '../../lib/types';
@@ -50,7 +51,8 @@
         <li data-testid="loan">
           <button
             type="button"
-            class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1 py-2 text-left hover:bg-soft"
+            class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1 py-2 text-left enabled:hover:bg-soft disabled:cursor-default"
+            disabled={isHalved(item.owner_id)}
             aria-label={fr.wealth.editLoan(item.name)}
             aria-describedby="loan-{item.id}"
             onclick={() => {
@@ -61,6 +63,7 @@
               <span class="block break-words">{item.name}</span>
               <span class="block text-xs text-muted">
                 {ownerName(item.owner_id)}
+                {#if isHalved(item.owner_id)}· {fr.wealth.halfShown}{/if}
                 {#if item.monthly_payment_cents !== null}
                   · {fr.wealth.paymentOf}
                   <Amount cents={item.monthly_payment_cents} />{fr.budget.perMonth}

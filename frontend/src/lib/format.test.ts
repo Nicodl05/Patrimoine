@@ -8,6 +8,8 @@ import {
   formatMonth,
   formatPercent,
   formatSigned,
+  formatShare,
+  parseShare,
 } from './format';
 
 describe('formats', () => {
@@ -61,5 +63,16 @@ describe('wealth formats', () => {
     expect(plain(formatDecimal('12345.678901'))).toBe('12 345,678901');
     expect(plain(formatDecimal('101.5', 2))).toBe('101,50');
     expect(formatDecimal('3')).toBe('3');
+  });
+});
+
+describe('percentage shares', () => {
+  it('writes basis points as a typed percentage', () => {
+    expect([6000, 3333, 5050, 0].map(formatShare)).toEqual(['60', '33,33', '50,5', '0']);
+  });
+
+  it('reads it back, refusing what is unreadable or above 100', () => {
+    expect(['60', '33,33', '50.5 %', '0'].map(parseShare)).toEqual([6000, 3333, 5050, 0]);
+    expect(['', '-1', '101', '1,234', 'abc'].map(parseShare)).toEqual(Array(5).fill(null));
   });
 });

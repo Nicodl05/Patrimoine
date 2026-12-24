@@ -2,9 +2,10 @@
   import { tick, type Snippet } from 'svelte';
   import { pendingPatch, write } from '../../lib/budget.svelte';
   import { parseAmount } from '../../lib/amount';
-  import { amountInput } from '../../lib/format';
+  import { amountInput, formatShare } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
   import type { Line, LinePatch, Member } from '../../lib/types';
+  import { scope } from '../../lib/scope.svelte';
   import { remove, view } from '../../lib/ui.svelte';
   import Amount from '../Amount.svelte';
   import Icon from '../Icon.svelte';
@@ -32,6 +33,25 @@
   const amount = $derived(patch.amount_cents ?? line.amount_cents);
   const ownerId = $derived(patch.owner_id === undefined ? line.owner_id : patch.owner_id);
   const editing = $derived(view.editing?.lineId === line.id ? view.editing.field : null);
+
+  // "60 / 40", in the order of the members.
+  const split = $derived(
+    ownerId === null && line.split_mode === 'percent' && line.percent_shares
+      ? members.map((member) => ({
+          name: member.name,
+          share: formatShare(
+            line.percent_shares?.find((item) => item.member_id === member.id)?.share_bp ?? 0,
+          ),
+        }))
+      : null,
+  );
+
+  // In a member's view, what a common line costs them, as the server computed it.
+  const viewer = $derived(
+    ownerId === null && amount !== 0 && patch.amount_cents === undefined
+      ? members.find((member) => member.id === scope.member)
+      : undefined,
+  );
 
   let text = $state('');
   let error = $state('');
@@ -220,11 +240,7 @@
           }}
         >
           <span id="amount-{line.id}">
-            {#if amount === 0}
-              <span class="text-sm text-muted">{fr.budget.fill}</span>
-            {:else}
-              <Amount cents={amount} />
-            {/if}
+            <span class={[amount === 0 && 'text-muted']}><Amount cents={amount} /></span>
           </span>
         </button>
       {/if}
@@ -249,9 +265,23 @@
         <Icon name="close" class="size-3.5" />
       </button>
     </div>
-    {#if !extra && ((line.frequency !== 'monthly' && amount !== 0) || line.is_provision)}
+    {#if split || viewer || (!extra && ((line.frequency !== 'monthly' && amount !== 0) || line.is_provision))}
       <p class="col-span-3 row-start-3 text-xs text-muted @[17rem]:col-span-4 @[17rem]:row-start-2">
-        {#if line.frequency !== 'monthly' && amount !== 0}
+        {#if split}
+          <span class="whitespace-nowrap" data-testid="split-hint">
+            <span class="sr-only">
+              {fr.line.splitOf(split.map((part) => `${part.name} ${part.share} %`).join(', '))}
+            </span>
+            <span aria-hidden="true">{split.map((part) => part.share).join(' / ')}</span>
+          </span>
+        {/if}
+        {#if viewer}
+          <span class="whitespace-nowrap text-text" data-testid="viewer-share">
+            {split ? '· ' : ''}{fr.detail.memberShare(viewer.name)} :
+            <Amount cents={line.monthly_cents} />{fr.budget.perMonth}
+          </span>
+        {/if}
+        {#if !extra && line.frequency !== 'monthly' && amount !== 0}
           <span class="whitespace-nowrap">
             <Amount cents={amount} />{fr.budget.per[line.frequency]}
           </span>
@@ -262,7 +292,7 @@
             </span>
           {/if}
         {/if}
-        {#if line.is_provision}
+        {#if !extra && line.is_provision}
           <span class="rounded-[4px] bg-soft px-1.5 py-0.5">{fr.budget.provision}</span>
         {/if}
       </p>

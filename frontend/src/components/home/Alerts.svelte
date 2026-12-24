@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inScope, scope } from '../../lib/scope.svelte';
   import { fr } from '../../lib/i18n/fr';
   import { followLink, PATHS } from '../../lib/router.svelte';
   import type { Budget } from '../../lib/types';
@@ -12,11 +13,13 @@
     blank
       ? []
       : [
-          { name: null, totals: budget.household },
-          ...budget.member_totals.map((totals) => ({
-            name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
-            totals,
-          })),
+          ...(scope.member === null ? [{ name: null, totals: budget.household }] : []),
+          ...budget.member_totals
+            .filter((totals) => inScope(totals.member_id))
+            .map((totals) => ({
+              name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
+              totals,
+            })),
         ].filter(({ totals }) => totals.status !== 'green'),
   );
   const empty = $derived(

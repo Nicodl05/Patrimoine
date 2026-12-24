@@ -180,6 +180,13 @@ class MemberWorthOut(_Out):
     net_cents: int
 
 
+class RealEstateOut(_Out):
+    value_cents: int
+    debt_cents: int
+    equity_cents: int
+    purchase_price_cents: int | None
+
+
 class WealthOut(_Out):
     assets_cents: int
     debt_cents: int
@@ -190,6 +197,7 @@ class WealthOut(_Out):
     comparable_from: str | None
     classes: list[WealthClassOut]
     members: list[MemberWorthOut]
+    real_estate: RealEstateOut
 
 
 class _AmountsOut(_Out):

@@ -14,14 +14,18 @@
   import LoanBar from '../components/wealth/LoanBar.svelte';
   import LoanForm from '../components/wealth/LoanForm.svelte';
   import Treemap from '../components/wealth/Treemap.svelte';
+  import RealEstate from '../components/wealth/RealEstate.svelte';
+  import ScopeSelector from '../components/ScopeSelector.svelte';
   import WealthHeader from '../components/wealth/WealthHeader.svelte';
   import { loadPortfolio, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
   import { classTone, ownerTone, zoneTone } from '../lib/invest';
+  import { inScope } from '../lib/scope.svelte';
   import { readPreference, writePreference } from '../lib/storage';
   import type {
     HoldingLine,
     Investment,
+    InvestmentType,
     Loan,
     Pie,
     Portfolio,
@@ -29,10 +33,10 @@
     WealthClass,
   } from '../lib/types';
   import { view } from '../lib/ui.svelte';
-  import { typeOfClass } from '../lib/wealth';
+  import { isListed, typeOfClass } from '../lib/wealth';
 
   const portfolio = $derived(store.portfolio);
-  let adding = $state(false);
+  let adding = $state<'holding' | 'property' | null>(null);
   let detailsOf = $state<number | null>(null);
   const detailed = $derived(portfolio?.investments.find((item) => item.id === detailsOf));
   /** Line panel: the holder, and the line (null for a new one). */
@@ -50,11 +54,13 @@
   // One selection for the tiles, the list, the loan bar and the detail.
   const CLASS_KEY = 'foyer.wealthClass';
   let chosen = $state(readPreference(CLASS_KEY));
+  const listed = $derived(portfolio?.wealth.classes.filter(isListed) ?? []);
   const selected = $derived<WealthClass>(
-    (
-      portfolio?.wealth.classes.find((item) => item.wealth_class === chosen) ??
-      portfolio?.wealth.classes[0]
-    )?.wealth_class ?? 'cash',
+    (portfolio?.wealth.classes.find((item) => item.wealth_class === chosen) ?? listed[0])
+      ?.wealth_class ?? 'cash',
+  );
+  const initialType = $derived<InvestmentType>(
+    adding === 'property' ? 'real_estate' : typeOfClass(selected === 'loan' ? 'cash' : selected),
   );
   function pick(wealthClass: WealthClass) {
     chosen = wealthClass;
@@ -138,6 +144,8 @@
 
 <WealthHeader wealth={portfolio?.wealth ?? null} />
 
+<ScopeSelector onchange={() => void loadPortfolio()} />
+
 {#if !portfolio}
   {#if store.portfolioFailed}
     <div class="card" role="alert">
@@ -167,7 +175,7 @@
     {#if wealth.assets_cents}
       <Treemap classes={wealth.classes} {selected} onpick={pick} />
     {/if}
-    <ClassList classes={wealth.classes} {selected} onpick={pick} />
+    <ClassList classes={listed} {selected} onpick={pick} />
   </div>
   {#if portfolio.loans.length}
     <LoanBar
@@ -177,20 +185,23 @@
         pick('loan');
       }}
     />
-  {:else}
-    <button type="button" class="btn-quiet mt-2 underline" onclick={() => (loanOf = 'new')}>
-      {fr.wealth.addLoan}
-    </button>
   {/if}
   <ClassDetail
     {portfolio}
     {selected}
-    onadd={() => (adding = true)}
+    onadd={() => (adding = 'holding')}
     ondetails={(investment: Investment) => (detailsOf = investment.id)}
     online={(investment: Investment, line: HoldingLine | null) =>
       (lineOf = { investment: investment.id, line: line?.id ?? null })}
     onimport={(investment: Investment) => (importInto = investment.id)}
     onloan={(loan: Loan | null) => (loanOf = loan?.id ?? 'new')}
+  />
+
+  <RealEstate
+    estate={wealth.real_estate}
+    hasLoan={portfolio.loans.length > 0}
+    onadd={() => (adding = 'property')}
+    onloan={() => (loanOf = 'new')}
   />
 
   <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,17fr)]">
@@ -203,7 +214,7 @@
         </span>
       </p>
       <dl>
-        {#each portfolio.member_totals as totals (totals.member_id)}
+        {#each portfolio.member_totals.filter( (item) => inScope(item.member_id) ) as totals (totals.member_id)}
           {const worth = $derived(
             wealth.members.find((item) => item.member_id === totals.member_id),
           )}
@@ -261,13 +272,12 @@
 
 <UndoToast />
 
-<BottomSheet bind:open={adding} title={fr.invest.newTitle}>
+<BottomSheet
+  bind:open={() => adding !== null, (open) => !open && (adding = null)}
+  title={adding === 'property' ? fr.wealth.addProperty : fr.invest.newTitle}
+>
   {#if adding && portfolio}
-    <NewInvestment
-      members={portfolio.members}
-      initialType={typeOfClass(selected === 'loan' ? 'cash' : selected)}
-      onclose={() => (adding = false)}
-    />
+    <NewInvestment members={portfolio.members} {initialType} onclose={() => (adding = null)} />
   {/if}
 </BottomSheet>
 

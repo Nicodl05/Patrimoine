@@ -1,6 +1,6 @@
 import { fr } from './i18n/fr';
 import { remove } from './ui.svelte';
-import type { InvestmentType, WealthClass } from './types';
+import type { InvestmentType, WealthClass, WealthClassSummary } from './types';
 
 /** CSS classes of app.css: they carry the class colours, style attributes being forbidden. */
 export const WEALTH_TONES: Record<WealthClass, string> = {
@@ -39,3 +39,7 @@ export const removeLine = (id: number, name: string): Promise<boolean> =>
 
 export const removeLoan = (id: number, name: string): Promise<boolean> =>
   remove(`/api/loans/${id}`, `/api/loans/${id}/restore`, fr.wealth.loanRemoved(name));
+
+/** A class with nothing in it stays out of the list. */
+export const isListed = (item: WealthClassSummary): boolean =>
+  item.value_cents !== 0 || item.holdings.length > 0;

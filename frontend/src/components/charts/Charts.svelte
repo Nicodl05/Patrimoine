@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scope as view_of } from '../../lib/scope.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { fr } from '../../lib/i18n/fr';
   import Icon from '../Icon.svelte';
@@ -11,7 +12,8 @@
 
   // Index in budget.pies: household, common, then one per member.
   let scope = $state(0);
-  const data = $derived(budget.pies[scope] ?? budget.pies[0]);
+  // A member's view has a single pie worth showing: the first, already theirs.
+  const data = $derived((view_of.member === null && budget.pies[scope]) || budget.pies[0]);
   const wide = new MediaQuery('min-width: 64.0625rem');
 
   function scopeName(index: number): string {
@@ -32,17 +34,19 @@
 
 <section class="card min-w-0">
   <h2 class="card-title">{fr.charts.split}</h2>
-  <fieldset class="mt-2">
-    <legend class="sr-only">{fr.charts.scope}</legend>
-    <div class="flex flex-wrap gap-1">
-      {#each budget.pies as pie, index (`${pie.scope}-${pie.member_id}`)}
-        <label class="choice !rounded-[10px] !px-3 text-sm break-all sm:pointer-fine:!min-h-9">
-          <input type="radio" class="cover" value={index} bind:group={scope} />
-          {scopeName(index)}
-        </label>
-      {/each}
-    </div>
-  </fieldset>
+  {#if view_of.member === null}
+    <fieldset class="mt-2">
+      <legend class="sr-only">{fr.charts.scope}</legend>
+      <div class="flex flex-wrap gap-1">
+        {#each budget.pies as pie, index (`${pie.scope}-${pie.member_id}`)}
+          <label class="choice !rounded-[10px] !px-3 text-sm break-all sm:pointer-fine:!min-h-9">
+            <input type="radio" class="cover" value={index} bind:group={scope} />
+            {scopeName(index)}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+  {/if}
   <div class="mt-4">
     {#if data}<Donut {data} {totalId} onpick={pick} />{/if}
   </div>

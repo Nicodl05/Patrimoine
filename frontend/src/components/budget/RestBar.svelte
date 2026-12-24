@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inScope, scope } from '../../lib/scope.svelte';
   import { isBlank } from '../../lib/boxes';
   import { fr } from '../../lib/i18n/fr';
   import type { Budget, Totals } from '../../lib/types';
@@ -17,11 +18,14 @@
     { label: fr.summary.spending, cents: household.spending_cents },
     { label: fr.summary.savings, cents: household.savings_cents },
   ]);
+  const own = $derived(budget.members.find((member) => member.id === scope.member));
   const people = $derived(
-    budget.member_totals.map((totals) => ({
-      name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
-      totals,
-    })),
+    budget.member_totals
+      .filter((totals) => scope.member === null && inScope(totals.member_id))
+      .map((totals) => ({
+        name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
+        totals,
+      })),
   );
 </script>
 
@@ -62,6 +66,11 @@
     {#each people as person (person.totals.member_id)}
       {@render remainder(fr.summary.remainderOf(person.name), person.name, person.totals, false)}
     {/each}
-    {@render remainder(fr.summary.householdRemainder, fr.summary.household, household, true)}
+    {@render remainder(
+      own ? fr.summary.remainderOf(own.name) : fr.summary.householdRemainder,
+      own?.name ?? fr.summary.household,
+      household,
+      true,
+    )}
   </dl>
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inScope } from '../../lib/scope.svelte';
   import { isBlank } from '../../lib/boxes';
   import { fr } from '../../lib/i18n/fr';
   import type { Budget } from '../../lib/types';
@@ -16,10 +17,12 @@
   const household = $derived(budget.household);
   const short = $derived(household.remainder_cents < 0);
   const people = $derived(
-    budget.member_totals.map((totals) => ({
-      name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
-      totals,
-    })),
+    budget.member_totals
+      .filter((totals) => inScope(totals.member_id))
+      .map((totals) => ({
+        name: budget.members.find((member) => member.id === totals.member_id)?.name ?? '',
+        totals,
+      })),
   );
   const rows = $derived([
     [fr.summary.income, household.income_cents],

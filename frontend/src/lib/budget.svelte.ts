@@ -4,6 +4,7 @@
  * the server it stays queued, with what was typed, until the user retries or gives up.
  */
 import { ApiError, request, type Method } from './api';
+import { chooseScope, scope, scoped } from './scope.svelte';
 import { session, signedOut } from './session.svelte';
 import type {
   Budget,
@@ -67,12 +68,29 @@ export function pendingLines(boxId: number): NonNullable<Draft['newLine']>[] {
   return queue.flatMap((w) => (w.draft.newLine?.box_id === boxId ? [w.draft.newLine] : []));
 }
 
+/** The payload for whoever is selected, or null when the choice changed meanwhile. */
+async function fetchScoped<T extends Budget | Portfolio>(path: string): Promise<T | null> {
+  const member = scope.member;
+  try {
+    const payload = await request<T>('GET', scoped(path, member));
+    if (member !== scope.member) return null;
+    if (payload.members.length > 1) scope.members = payload.members;
+    return payload;
+  } catch (error) {
+    // A remembered member the server no longer knows: back to the household.
+    if (member === null || !(error instanceof ApiError) || ![404, 422].includes(error.status))
+      throw error;
+    chooseScope(null);
+    return fetchScoped<T>(path);
+  }
+}
+
 export async function loadBudget(): Promise<void> {
   store.loadFailed = false;
   try {
-    const budget = await request<Budget>('GET', '/api/budget');
+    const budget = await fetchScoped<Budget>('/api/budget');
     // A write that finished meanwhile carries a newer snapshot.
-    if (queue.length === 0) store.budget = budget;
+    if (budget && queue.length === 0) store.budget = budget;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) signedOut();
     else store.loadFailed = true;
@@ -87,12 +105,34 @@ export function pendingInvestment(id: number): InvestmentPatch {
 export async function loadPortfolio(): Promise<void> {
   store.portfolioFailed = false;
   try {
-    const portfolio = await request<Portfolio>('GET', '/api/investments');
+    const portfolio = await fetchScoped<Portfolio>('/api/investments');
     // With writes pending, only fill a blank: their answers bring the newer portfolio.
-    if (queue.length === 0 || !store.portfolio) store.portfolio = portfolio;
+    if (portfolio && (queue.length === 0 || !store.portfolio)) store.portfolio = portfolio;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) signedOut();
     else store.portfolioFailed = true;
+  }
+}
+
+/** Writes answer with the household's figures: a member's view is read again. */
+export async function adopt(change: { budget: Budget } | { portfolio: Portfolio }): Promise<void> {
+  if (scope.member === null) {
+    if ('portfolio' in change) store.portfolio = change.portfolio;
+    else store.budget = change.budget;
+    return;
+  }
+  try {
+    if ('portfolio' in change) {
+      const portfolio = await fetchScoped<Portfolio>('/api/investments');
+      if (portfolio) store.portfolio = portfolio;
+    } else {
+      const budget = await fetchScoped<Budget>('/api/budget');
+      if (budget) store.budget = budget;
+    }
+  } catch {
+    // The write itself went through: only the screen is stale.
+    if ('portfolio' in change) store.portfolioFailed = true;
+    else store.loadFailed = true;
   }
 }
 
@@ -146,8 +186,7 @@ async function run(): Promise<void> {
         session.csrf,
       );
       if (queue[0] !== item) continue; // discarded while in flight
-      if ('portfolio' in change) store.portfolio = change.portfolio;
-      else store.budget = change.budget;
+      await adopt(change);
       queue = queue.slice(1);
       item.done({ ok: true, id: change.id });
     } catch (error) {

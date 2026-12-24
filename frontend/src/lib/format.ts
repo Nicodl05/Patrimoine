@@ -75,3 +75,19 @@ const longMonthFormat = new Intl.DateTimeFormat('fr-FR', {
 export function formatLongMonth(iso: string): string {
   return longMonthFormat.format(Date.parse(`${iso}-01T00:00:00Z`));
 }
+
+/** Basis points to a percentage field or hint: "60", "33,33". */
+export function formatShare(bp: number): string {
+  const decimals = String(bp % 100)
+    .padStart(2, '0')
+    .replace(/0+$/, '');
+  return `${Math.floor(bp / 100)}${decimals ? `,${decimals}` : ''}`;
+}
+
+/** A typed percentage (two decimals at most, 100 at most) to basis points, or null. */
+export function parseShare(text: string): number | null {
+  const match = /^(\d{1,3})(?:[,.](\d{1,2}))?\s*%?$/.exec(text.trim());
+  if (!match) return null;
+  const bp = Number((match[1] ?? '') + (match[2] ?? '').padEnd(2, '0'));
+  return bp <= 10_000 ? bp : null;
+}

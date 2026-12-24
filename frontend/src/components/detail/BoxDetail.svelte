@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { inScope } from '../../lib/scope.svelte';
   import { pendingLines } from '../../lib/budget.svelte';
   import { colorClass, iconOf, natureOf } from '../../lib/boxes';
-  import { formatPercent } from '../../lib/format';
+  import { formatPercent, formatShare } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
   import type { Box, Budget, Line } from '../../lib/types';
   import Amount from '../Amount.svelte';
@@ -50,7 +51,7 @@
         <dd class="text-muted">{fr.detail.share(formatPercent(box.share_bp))}</dd>
       </div>
     {/if}
-    {#each box.member_totals as total (total.member_id)}
+    {#each box.member_totals.filter((item) => inScope(item.member_id)) as total (total.member_id)}
       <div class="flex min-w-0 gap-1.5" data-testid="member-total">
         <dt class="break-all text-muted">{fr.detail.memberShare(nameOf(total.member_id))}</dt>
         <dd class="whitespace-nowrap"><Amount cents={total.amount_cents} /></dd>
@@ -107,6 +108,15 @@
         <dt>{fr.line.split}</dt>
         <dd class="text-text">
           {line.owner_id === null ? fr.line.splits[line.split_mode] : fr.detail.personal}
+          {#if line.owner_id === null && line.split_mode === 'percent' && line.percent_shares}
+            ({budget.members
+              .map((member) =>
+                formatShare(
+                  line.percent_shares?.find((item) => item.member_id === member.id)?.share_bp ?? 0,
+                ),
+              )
+              .join(' / ')})
+          {/if}
         </dd>
       </div>
       {#each line.shares as share (share.member_id)}

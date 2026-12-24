@@ -26,6 +26,7 @@ from foyer.db.models import (
 )
 from foyer.domain import holdings as line_rules
 from foyer.domain import investments as rules
+from foyer.domain import member_view as view_rules
 from foyer.domain import net_worth
 from foyer.domain.budget import share_bp
 from foyer.importers.budget_csv import ODD_SPACES
@@ -143,6 +144,7 @@ class WealthView:
     comparable_from: str | None
     classes: list[ClassView]
     members: list[MemberWorthView]
+    real_estate: net_worth.RealEstate
 
 
 @dataclass(frozen=True)
@@ -268,18 +270,42 @@ def _line_view(row: InvestmentLine) -> LineView:
     )
 
 
+def _half_lines(lines: tuple[LineView, ...], first_up: bool) -> tuple[LineView, ...]:
+    """Value, cost and gain of each line at 50/50; what was typed stays as it is."""
+    ups = view_rules.round_ups([line.value_cents for line in lines], first_up)
+    result = []
+    for line, up in zip(lines, ups, strict=True):
+        value = view_rules.half(line.value_cents, up)
+        cost = None if line.cost_cents is None else view_rules.half(line.cost_cents, up)
+        gain = None if cost is None else value - cost
+        bp = None if gain is None or cost is None else line_rules.gain_bp(gain, cost)
+        result.append(
+            replace(line, value_cents=value, cost_cents=cost, gain_cents=gain, gain_bp=bp)
+        )
+    return tuple(result)
+
+
 def _investment_view(
-    db: Session, row: Investment, total: int, history: list[tuple[date, int]]
+    db: Session,
+    row: Investment,
+    data: InvestmentData,
+    *,
+    total: int,
+    history: list[tuple[date, int]],
+    halved_up: bool | None,
 ) -> InvestmentView:
+    """`data` holds the values counted; `halved_up` is set when they are a half."""
     lines = tuple(_line_view(line) for line in live_lines(db, row.id))
+    if halved_up is not None:
+        lines = _half_lines(lines, halved_up)
     costs = [line.cost_cents for line in lines if line.cost_cents is not None]
     gain = sum(line.gain_cents or 0 for line in lines) if costs else None
     return InvestmentView(
-        **asdict(_data(row)),
+        **asdict(data),
         id=row.id,
-        share_bp=share_bp(row.value_cents, total),
+        share_bp=share_bp(data.value_cents, total),
         history=tuple(SnapshotView(*point) for point in history),
-        wealth_class=net_worth.class_of(cast("rules.InvestmentType", row.type)),
+        wealth_class=net_worth.class_of(data.type),
         lines=lines,
         gain_cents=gain,
         gain_bp=None if gain is None else line_rules.gain_bp(gain, sum(costs)),
@@ -307,23 +333,82 @@ def _loans(db: Session) -> list[LoanView]:
     ]
 
 
+def _member_investments(
+    rows: list[Investment],
+    items: dict[int, InvestmentData],
+    histories: dict[int, list[tuple[date, int]]],
+    index: int,
+) -> dict[int, bool]:
+    """Halve the common investments in place; return the rounding direction of each."""
+    common = [row.id for row in rows if row.owner_id is None]
+    values = view_rules.round_ups([items[key].value_cents for key in common], index == 0)
+    monthly = view_rules.round_ups(
+        [items[key].monthly_contribution_cents for key in common], index == 0
+    )
+    for key, up, monthly_up in zip(common, values, monthly, strict=True):
+        item = items[key]
+        price = item.purchase_price_cents
+        items[key] = replace(
+            item,
+            value_cents=view_rules.half(item.value_cents, up),
+            monthly_contribution_cents=view_rules.half(item.monthly_contribution_cents, monthly_up),
+            purchase_price_cents=None if price is None else view_rules.half(price, up),
+        )
+        # Same direction over time, so that an unchanged value shows no change.
+        histories[key] = [(day, view_rules.half(value, up)) for day, value in histories[key]]
+    return dict(zip(common, values, strict=True))
+
+
+def _member_loans(loans: list[LoanView], member_id: int, index: int) -> list[LoanView]:
+    """Own loans, plus half of the common ones."""
+    own = [loan for loan in loans if loan.owner_id in (None, member_id)]
+    ups = iter(
+        view_rules.round_ups(
+            [loan.remaining_cents for loan in own if loan.owner_id is None], index == 0
+        )
+    )
+    result = []
+    for row in own:
+        loan = row
+        if row.owner_id is None:
+            up = next(ups)
+            payment = loan.monthly_payment_cents
+            loan = replace(
+                loan,
+                remaining_cents=view_rules.half(loan.remaining_cents, up),
+                monthly_payment_cents=None if payment is None else view_rules.half(payment, up),
+                history=tuple(
+                    SnapshotView(point.date, view_rules.half(point.value_cents, up))
+                    for point in loan.history
+                ),
+            )
+        result.append(loan)
+    return result
+
+
 def _wealth(
     ids: list[int],
+    index: int | None,
+    *,
     rows: list[Investment],
+    items: dict[int, InvestmentData],
     histories: dict[int, list[tuple[date, int]]],
     loans: list[LoanView],
     day: date,
 ) -> WealthView:
     def owner(owner_id: int | None) -> int | None:
+        if index is not None:  # the common part is already halved
+            return index
         return None if owner_id is None else ids.index(owner_id)
 
     positions = [
         net_worth.Position(
             row.id,
-            net_worth.class_of(cast("rules.InvestmentType", row.type)),
+            net_worth.class_of(items[row.id].type),
             owner(row.owner_id),
-            row.value_cents,
+            items[row.id].value_cents,
             histories[row.id],
+            items[row.id].purchase_price_cents,
         )
         for row in rows
     ]
@@ -371,6 +456,7 @@ def _wealth(
         change_cents=result.change_cents,
         new_count=result.new_count,
         comparable_from=result.comparable_from,
+        real_estate=result.real_estate,
         classes=classes,
         members=[
             MemberWorthView(member_id=member, **asdict(worth))
@@ -400,35 +486,79 @@ def _asset_classes(exposure: rules.Exposure) -> list[AssetClassAmounts]:
     ]
 
 
-def read_portfolio(db: Session, day: date) -> Portfolio:
+def _rule_holding(data: InvestmentData, owner: int | None) -> rules.Holding:
+    return rules.Holding(
+        type=data.type,
+        owner=owner,
+        value_cents=data.value_cents,
+        monthly_contribution_cents=data.monthly_contribution_cents,
+        zones=data.zones or {},
+        asset_classes=data.asset_classes or {},
+    )
+
+
+def _member_amounts(member: int, value: rules.Amounts, exposure: rules.Exposure) -> MemberAmounts:
+    return MemberAmounts(
+        member_id=member,
+        by_zone=_zones(exposure),
+        by_asset_class=_asset_classes(exposure),
+        **asdict(value),
+    )
+
+
+def read_portfolio(db: Session, day: date, member_id: int | None = None) -> Portfolio:
+    """The household portfolio, or the part of one member: own plus half of the common."""
     members = list(db.scalars(select(Member).order_by(Member.id)))
     ids = [member.id for member in members]
+    if member_id is not None and member_id not in ids:
+        raise NotFoundError
+    index = None if member_id is None else ids.index(member_id)
     query = select(Investment).where(Investment.deleted_at.is_(None)).order_by(Investment.id)
+    if member_id is not None:
+        query = query.where((Investment.owner_id == member_id) | Investment.owner_id.is_(None))
     rows = list(db.scalars(query))
+    items = {row.id: _data(row) for row in rows}
     histories: dict[int, list[tuple[date, int]]] = {row.id: [] for row in rows}
     for item in db.scalars(select(InvestmentSnapshot).order_by(InvestmentSnapshot.on_date)):
         if item.investment_id in histories:
             histories[item.investment_id].append((item.on_date, item.value_cents))
-    result = rules.breakdown(
-        [
-            rules.Holding(
-                type=cast("rules.InvestmentType", row.type),
-                owner=None if row.owner_id is None else ids.index(row.owner_id),
-                value_cents=row.value_cents,
-                monthly_contribution_cents=row.monthly_contribution_cents,
-                zones=cast("dict[rules.Zone, int]", row.zones),
-                asset_classes=cast("dict[rules.AssetClass, int]", row.asset_classes),
-            )
-            for row in rows
-        ]
-    )
     loans = _loans(db)
+    halved: dict[int, bool] = {}
+    if member_id is not None and index is not None:
+        halved = _member_investments(rows, items, histories, index)
+        loans = _member_loans(loans, member_id, index)
+
+    holdings = [
+        _rule_holding(items[row.id], None if row.owner_id is None else ids.index(row.owner_id))
+        for row in rows
+    ]
+    result = rules.breakdown(holdings)
+    totals = list(zip(ids, result.members, result.member_exposure, strict=True))
+    if index is not None:
+        # Everything left belongs to the member; breakdown() would halve the common again.
+        mine = rules.breakdown([replace(holding, owner=index) for holding in holdings])
+        nothing = rules.breakdown([])
+        totals = [
+            (member, source.members[position], source.member_exposure[position])
+            for position, member in enumerate(ids)
+            for source in (mine if position == index else nothing,)
+        ]
     return Portfolio(
         loans=loans,
-        wealth=_wealth(ids, rows, histories, loans, day),
+        wealth=_wealth(
+            ids, index, rows=rows, items=items, histories=histories, loans=loans, day=day
+        ),
         members=[MemberView(m.id, m.name, m.color) for m in members],
         investments=[
-            _investment_view(db, row, result.total.value_cents, histories[row.id]) for row in rows
+            _investment_view(
+                db,
+                row,
+                items[row.id],
+                total=result.total.value_cents,
+                history=histories[row.id],
+                halved_up=halved.get(row.id),
+            )
+            for row in rows
         ],
         total_value_cents=result.total.value_cents,
         total_monthly_contribution_cents=result.total.monthly_contribution_cents,
@@ -437,26 +567,16 @@ def read_portfolio(db: Session, day: date) -> Portfolio:
             OwnerAmounts(owner_id=owner, **asdict(value))
             for owner, value in zip((*ids, None), result.by_owner, strict=True)
         ],
-        member_totals=[
-            MemberAmounts(
-                member_id=member,
-                by_zone=_zones(exposure),
-                by_asset_class=_asset_classes(exposure),
-                **asdict(value),
-            )
-            for member, value, exposure in zip(
-                ids, result.members, result.member_exposure, strict=True
-            )
-        ],
+        member_totals=[_member_amounts(*total) for total in totals],
         by_zone=_zones(result.exposure),
         by_asset_class=_asset_classes(result.exposure),
         evolution=rules.monthly_series(list(histories.values()), day),
     )
 
 
-def portfolio(ctx: AppContext) -> Portfolio:
+def portfolio(ctx: AppContext, member_id: int | None = None) -> Portfolio:
     with ctx.db.begin() as db:
-        return read_portfolio(db, today(ctx))
+        return read_portfolio(db, today(ctx), member_id)
 
 
 def get_investment(db: Session, investment_id: int) -> Investment:

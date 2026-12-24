@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spaced, squarify, type Rect } from './treemap';
+import { spaced, squarify, squarifyReadable, type Rect } from './treemap';
 
 const WEIGHTS = [265_000, 42_600, 20_000, 18_400, 14_200, 9_800];
 
@@ -40,6 +40,27 @@ describe('squarify', () => {
     for (const rect of spaced(squarify([1_000_000, 1], 300, 200), 4)) {
       expect(rect.width).toBeGreaterThanOrEqual(2);
       expect(rect.height).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe('squarifyReadable', () => {
+  it('leaves a readable layout as it is', () => {
+    expect(squarifyReadable([3, 2], 900, 440, 100, 60)).toEqual(squarify([3, 2], 900, 440));
+  });
+
+  it('raises tiny weights until every tile reaches the minimum, on a phone too', () => {
+    const weights = [265_000, 42_600, 20_000, 18_400, 14_200, 9_800, 500, 1];
+    for (const [width, height] of [
+      [900, 440],
+      [347, 324],
+    ] as const) {
+      const rects = squarifyReadable(weights, width, height, 108, 72);
+      expect(rects).toHaveLength(weights.length);
+      for (const rect of rects) {
+        expect(rect.width).toBeGreaterThanOrEqual(108);
+        expect(rect.height).toBeGreaterThanOrEqual(72);
+      }
     }
   });
 });

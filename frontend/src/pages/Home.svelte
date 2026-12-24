@@ -9,10 +9,12 @@
   import PerBox from '../components/home/PerBox.svelte';
   import Icon from '../components/Icon.svelte';
   import PageHeader from '../components/PageHeader.svelte';
+  import ScopeSelector from '../components/ScopeSelector.svelte';
   import { isBlank } from '../lib/boxes';
   import { loadBudget, loadPortfolio, retry, store } from '../lib/budget.svelte';
   import { fr } from '../lib/i18n/fr';
   import { followLink, navigate, PATHS } from '../lib/router.svelte';
+  import { scope } from '../lib/scope.svelte';
   import { session } from '../lib/session.svelte';
   import { view } from '../lib/ui.svelte';
 
@@ -53,6 +55,13 @@
 
 <PageHeader title={fr.nav.home} />
 
+<ScopeSelector
+  onchange={() => {
+    void loadBudget();
+    void loadPortfolio();
+  }}
+/>
+
 {#if !budget}
   {#if store.loadFailed}
     <div class="card" role="alert">
@@ -81,7 +90,7 @@
         </p>
       {/if}
       <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-2">
-        {#each people as person (person.member_id)}
+        {#each scope.member === null ? people : [] as person (person.member_id)}
           <div class="min-w-0">
             <dt class="text-sm break-words text-muted">{person.name}</dt>
             <dd class={['figure text-xl', person.remainder_cents < 0 && 'text-bad']}>

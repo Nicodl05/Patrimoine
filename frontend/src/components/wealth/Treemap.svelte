@@ -2,7 +2,7 @@
   import { formatPercent } from '../../lib/format';
   import { fr } from '../../lib/i18n/fr';
   import { amountText } from '../../lib/money.svelte';
-  import { spaced, squarify, type Rect } from '../../lib/treemap';
+  import { spaced, squarifyReadable, type Rect } from '../../lib/treemap';
   import type { WealthClass, WealthClassSummary } from '../../lib/types';
   import { WEALTH_TONES } from '../../lib/wealth';
 
@@ -24,40 +24,53 @@
   const assets = $derived(
     classes.filter((item) => item.wealth_class !== 'loan' && item.value_cents > 0),
   );
+  // Rough width of a text, from the font size.
+  const textWidth = (text: string, size: number) => text.length * size * 0.54;
+  const caption = (item: WealthClassSummary) =>
+    `${fr.wealth.classes[item.wealth_class]} · ${formatPercent(item.share_bp ?? 0)}`;
+
+  // No tile may be too small for its name, share and amount.
+  const minWidth = $derived(
+    Math.max(
+      80,
+      ...assets.map(
+        (item) =>
+          16 +
+          Math.max(
+            textWidth(fr.wealth.classes[item.wealth_class], 13),
+            // Name and share on one line, unless the name is very long.
+            width < 600 ? 0 : Math.min(112, textWidth(caption(item), 13)),
+            textWidth(amountText(item.value_cents), 13),
+          ),
+      ),
+    ),
+  );
   const rects = $derived(
     spaced(
-      squarify(
+      squarifyReadable(
         assets.map((item) => item.value_cents),
         width + GAP,
         height + GAP,
+        minWidth + GAP,
+        68 + GAP,
       ),
       GAP,
     ),
   );
 
-  /** What fits in a tile; text widths are estimated from the font size. */
+  /** Lines of a tile, from the bottom up: amount, then share and name, on one line if wide. */
   function content(item: WealthClassSummary, rect: Rect) {
     const large = rect.width >= 220 && rect.height >= 120;
-    const small = rect.width < 110 || rect.height < 110;
-    const pad = large ? 18 : small ? 11 : 18;
-    const labelSize = small ? 13 : 16;
-    const valueSize = large ? 32 : small ? 14 : 16;
-    const share = formatPercent(item.share_bp ?? 0);
-    const label = `${fr.wealth.classes[item.wealth_class]} · ${share}`;
+    const roomy = rect.width >= 110 && rect.height >= 90;
+    const pad = large ? 18 : roomy ? 14 : 8;
+    const labelSize = large ? 16 : 13;
     const value = amountText(item.value_cents);
-    const needed =
-      Math.max(label.length * labelSize * 0.52, value.length * valueSize * 0.56) + pad * 1.5;
-    const full = rect.width >= needed && rect.height >= 64;
-    return {
-      pad,
-      labelSize,
-      valueSize,
-      share,
-      label,
-      value,
-      full,
-      short: !full && rect.width >= 48 && rect.height >= 30,
-    };
+    const valueSize = large ? 32 : roomy ? 16 : 13;
+    const name = fr.wealth.classes[item.wealth_class];
+    const share = formatPercent(item.share_bp ?? 0);
+    const joined = caption(item);
+    const labels = textWidth(joined, labelSize) + pad * 2 <= rect.width ? [joined] : [name, share];
+    return { pad, labelSize, valueSize, share, value, labels };
   }
 
   function onkeydown(event: KeyboardEvent, wealthClass: WealthClass) {
@@ -67,11 +80,7 @@
   }
 </script>
 
-<div
-  class="h-[260px] min-w-0 sm:h-[320px] lg:h-[440px]"
-  bind:clientWidth={width}
-  bind:clientHeight={height}
->
+<div class="h-[320px] min-w-0 lg:h-[440px]" bind:clientWidth={width} bind:clientHeight={height}>
   <svg
     class="block size-full"
     viewBox="0 0 {width || 1} {height || 1}"
@@ -139,25 +148,27 @@
             stroke-width="3"
           />
           <g class="fill-(--ink-on-class)" aria-hidden="true">
-            {#if shown.full}
+            {#each shown.labels as label, line (line)}
               <text
                 x={shown.pad}
-                y={rect.height - shown.pad - shown.valueSize - 6}
+                y={rect.height -
+                  shown.pad -
+                  shown.valueSize -
+                  5 -
+                  (shown.labels.length - 1 - line) * (shown.labelSize + 3)}
                 font-size={shown.labelSize}
               >
-                {shown.label}
+                {label}
               </text>
-              <text
-                x={shown.pad}
-                y={rect.height - shown.pad}
-                font-size={shown.valueSize}
-                font-weight="700"
-              >
-                {shown.value}
-              </text>
-            {:else if shown.short}
-              <text x="8" y={rect.height - 9} font-size="13">{shown.share}</text>
-            {/if}
+            {/each}
+            <text
+              x={shown.pad}
+              y={rect.height - shown.pad}
+              font-size={shown.valueSize}
+              font-weight="700"
+            >
+              {shown.value}
+            </text>
           </g>
         </svg>
       {/if}

@@ -211,7 +211,7 @@ def test_demo_has_property_loan_and_lines(world: World) -> None:
     assert len(data["loans"]) == 1
     assert sum(len(item["lines"]) for item in data["investments"]) == 6
     wealth = data["wealth"]
-    assert wealth["net_cents"] == data["total_value_cents"] - 15_000_000 > 0
+    assert wealth["net_cents"] == data["total_value_cents"] - 21_200_000 > 0
     assert wealth["change_cents"] is not None
 
 

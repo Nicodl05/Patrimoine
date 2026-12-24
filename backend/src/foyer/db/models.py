@@ -133,6 +133,8 @@ class BudgetLine(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Box whose deletion moved or deleted this line, so that undo can bring it back.
     undo_box_id: Mapped[int | None]
+    # Share of the first member in basis points; the second one has the rest.
+    percent_first_bp: Mapped[int | None]
 
 
 class Investment(Base):

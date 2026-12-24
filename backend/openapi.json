@@ -986,7 +986,8 @@
             "enum": [
               "equal",
               "income",
-              "fixed"
+              "fixed",
+              "percent"
             ],
             "title": "Split Mode",
             "type": "string"
@@ -2046,6 +2047,47 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "PercentShare": {
+        "additionalProperties": false,
+        "properties": {
+          "member_id": {
+            "maximum": 9007199254740992.0,
+            "minimum": 1.0,
+            "title": "Member Id",
+            "type": "integer"
+          },
+          "share_bp": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Share Bp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id",
+          "share_bp"
+        ],
+        "title": "PercentShare",
+        "type": "object"
+      },
+      "PercentShareOut": {
+        "properties": {
+          "member_id": {
+            "title": "Member Id",
+            "type": "integer"
+          },
+          "share_bp": {
+            "title": "Share Bp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id",
+          "share_bp"
+        ],
+        "title": "PercentShareOut",
+        "type": "object"
+      },
       "PieOut": {
         "properties": {
           "member_id": {
@@ -2200,6 +2242,41 @@
           "wealth"
         ],
         "title": "PortfolioOut",
+        "type": "object"
+      },
+      "RealEstateOut": {
+        "properties": {
+          "debt_cents": {
+            "title": "Debt Cents",
+            "type": "integer"
+          },
+          "equity_cents": {
+            "title": "Equity Cents",
+            "type": "integer"
+          },
+          "purchase_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Price Cents"
+          },
+          "value_cents": {
+            "title": "Value Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value_cents",
+          "debt_cents",
+          "equity_cents",
+          "purchase_price_cents"
+        ],
+        "title": "RealEstateOut",
         "type": "object"
       },
       "SessionOut": {
@@ -2734,6 +2811,9 @@
           "new_count": {
             "title": "New Count",
             "type": "integer"
+          },
+          "real_estate": {
+            "$ref": "#/components/schemas/RealEstateOut"
           }
         },
         "required": [
@@ -2745,7 +2825,8 @@
           "new_count",
           "comparable_from",
           "classes",
-          "members"
+          "members",
+          "real_estate"
         ],
         "title": "WealthOut",
         "type": "object"
@@ -2864,12 +2945,29 @@
             ],
             "title": "Owner Id"
           },
+          "percent_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PercentShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Shares"
+          },
           "split_mode": {
             "default": "equal",
             "enum": [
               "equal",
               "income",
-              "fixed"
+              "fixed",
+              "percent"
             ],
             "title": "Split Mode",
             "type": "string"
@@ -2951,6 +3049,20 @@
             ],
             "title": "Owner Id"
           },
+          "percent_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PercentShareOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Shares"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -2966,7 +3078,8 @@
             "enum": [
               "equal",
               "income",
-              "fixed"
+              "fixed",
+              "percent"
             ],
             "title": "Split Mode",
             "type": "string"
@@ -2982,6 +3095,7 @@
           "owner_id",
           "split_mode",
           "fixed_shares",
+          "percent_shares",
           "shares",
           "counts_in_split",
           "is_provision",
@@ -3111,13 +3225,30 @@
             ],
             "title": "Owner Id"
           },
+          "percent_shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PercentShare"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Shares"
+          },
           "split_mode": {
             "anyOf": [
               {
                 "enum": [
                   "equal",
                   "income",
-                  "fixed"
+                  "fixed",
+                  "percent"
                 ],
                 "type": "string"
               },
@@ -4008,6 +4139,24 @@
     "/api/budget": {
       "get": {
         "operationId": "get_budget_api_budget_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "member",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Member"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4018,6 +4167,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Budget",
@@ -4245,6 +4404,24 @@
     "/api/investments": {
       "get": {
         "operationId": "get_portfolio_api_investments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "member",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Member"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4255,6 +4432,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Portfolio",
